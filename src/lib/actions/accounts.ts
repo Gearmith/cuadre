@@ -32,13 +32,29 @@ export async function saveAccount(_prev: ActionState, form: FormData): Promise<A
   if (Object.keys(fieldErrors).length) return { fieldErrors };
 
   const supabase = await createClient();
+
+  // Lo que la persona escribe es el saldo de HOY. El saldo inicial se ajusta para que,
+  // sumando los movimientos ya registrados, el resultado sea exactamente ese.
+  const desired = kind === "credit" ? -Math.abs(initial ?? 0) : (initial ?? 0);
+  let initialBalance = desired;
+  if (id) {
+    const [{ data: current, error: curErr }, { data: balances, error: balErr }] = await Promise.all([
+      supabase.from("accounts").select("initial_balance").eq("id", id).single(),
+      supabase.rpc("account_balances"),
+    ]);
+    if (curErr || balErr || !current) return { error: "errors.save" };
+    const row = (balances as { account_id: string; balance: number }[] | null)?.find((b) => b.account_id === id);
+    const movements = row ? Number(row.balance) - Number(current.initial_balance) : 0;
+    initialBalance = Math.round((desired - movements) * 100) / 100;
+  }
+
   const values = {
     name,
     kind,
     color,
     parent_id: kind === "pocket" ? parentId : null,
     // En una tarjeta de crédito la persona escribe lo que debe; se guarda en negativo.
-    initial_balance: kind === "credit" ? -Math.abs(initial ?? 0) : initial,
+    initial_balance: initialBalance,
     interest_rate: kind === "credit" ? null : interestRate,
   };
   const { error } = id

@@ -88,7 +88,8 @@ function AccountForm({
   useSaved(state, onDone);
   const err = (k: string) => (state.fieldErrors?.[k] ? t(state.fieldErrors[k]) : undefined);
   const isPocket = kind === "pocket";
-  const initial = account ? (account.kind === "credit" ? Math.abs(account.initial_balance) : account.initial_balance) : null;
+  // Al editar se muestra el saldo de hoy (no el inicial): es lo que la persona compara con su banco.
+  const initial = account ? (account.kind === "credit" ? Math.abs(account.balance) : account.balance) : null;
 
   return (
     <form ref={formRef} action={formAction} className="flex flex-col gap-5" noValidate>
@@ -133,7 +134,7 @@ function AccountForm({
 
       <Field
         label={t(kind === "credit" ? "accounts.initialCredit" : "accounts.initial")}
-        hint={t(kind === "credit" ? "accounts.initialCreditHint" : "accounts.initialHint")}
+        hint={t(kind === "credit" ? "accounts.initialCreditHint" : kind === "pocket" ? "accounts.initialPocketHint" : "accounts.initialHint")}
         error={err("initial_balance")}
       >
         {(p) => (

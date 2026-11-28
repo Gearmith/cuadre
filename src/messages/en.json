@@ -330,9 +330,9 @@
       "slate": "Slate"
     },
     "initial": "Current balance",
-    "initialHint": "What it has today, according to your bank app. You can change it later.",
+    "initialHint": "What it has today according to your bank app, not counting money in pockets. If you change it later, the app adjusts so it matches.",
     "initialCredit": "What you owe today",
-    "initialCreditHint": "The card's used balance. It will show as negative.",
+    "initialCreditHint": "What you owe on the card today. It will show as negative.",
     "save": "Save account",
     "saving": "Saving…",
     "balance": "Balance",
@@ -371,7 +371,8 @@
     "yieldNote": "Estimated with today's balance, before taxes.",
     "registerYield": "Log earnings",
     "noRate": "Does this account or pocket pay interest? Add its annual rate in Edit account to see how much it earns.",
-    "rateBadge": "{rate} annual"
+    "rateBadge": "{rate} annual",
+    "initialPocketHint": "What this pocket has today, according to your bank app."
   },
   "planner": {
     "title": "Projection",

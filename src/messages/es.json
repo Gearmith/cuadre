@@ -330,9 +330,9 @@
       "slate": "Pizarra"
     },
     "initial": "Saldo actual",
-    "initialHint": "Lo que tiene hoy, según la app de tu banco. Puedes cambiarlo después.",
+    "initialHint": "Lo que tiene hoy, según la app de tu banco, sin contar lo que está en bolsillos o cajitas. Si lo cambias después, la app ajusta el cálculo para que cuadre.",
     "initialCredit": "Lo que debes hoy",
-    "initialCreditHint": "El saldo usado de la tarjeta. Se mostrará en negativo.",
+    "initialCreditHint": "Lo que debes hoy en la tarjeta. Se mostrará en negativo.",
     "save": "Guardar cuenta",
     "saving": "Guardando…",
     "balance": "Saldo",
@@ -371,7 +371,8 @@
     "yieldNote": "Estimado con el saldo de hoy, antes de impuestos.",
     "registerYield": "Registrar rendimientos",
     "noRate": "¿Esta cuenta o cajita te paga intereses? Agrega su tasa E.A. en Editar cuenta y verás cuánto te da.",
-    "rateBadge": "{rate} E.A."
+    "rateBadge": "{rate} E.A.",
+    "initialPocketHint": "Lo que tiene hoy este bolsillo o cajita, según la app de tu banco."
   },
   "planner": {
     "title": "Proyección",
