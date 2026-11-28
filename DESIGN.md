@@ -88,6 +88,10 @@ Trama: ondas sinusoidales finas (1px, 12–18% de opacidad) + una roseta guilloc
 - **Diálogo de movimiento:** selector Gasto / Ingreso / Mover; monto grande; cuenta (chips con el color de cada billete); categoría; fecha; nota.
 - **Estados:** vacío (qué hacer), carga (esqueletos con forma), error (qué pasó + reintentar). Sin cuentas: invitación a crear las primeras con atajos (Bancolombia, Nu, Efectivo, Tarjeta).
 
+## Ícono de la app
+
+Sello guilloché sobre verde billete: anillo exterior dorado de líneas entrelazadas, anillo interior color papel, centro dorado y ondas de fondo. Archivos: `src/app/icon.svg` (favicon simplificado), `src/app/apple-icon.png`, `public/icons/` (192, 512 y versión adaptable para Android) y `src/app/manifest.ts`.
+
 ## Íconos
 
 Lucide, trazo 1.75, 20px. Nunca emojis.
