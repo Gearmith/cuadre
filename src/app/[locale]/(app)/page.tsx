@@ -1,4 +1,4 @@
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, TrendingUp } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { AccountNote } from "@/components/account-note";
@@ -123,6 +123,22 @@ export default async function SummaryPage({ searchParams }: PageProps<"/[locale]
           </div>
         )}
       </section>
+
+      <Link
+        href="/planner"
+        className="group flex items-center justify-between gap-4 rounded-panel border border-line bg-surface px-5 py-4 transition-colors duration-150 hover:bg-surface-2"
+      >
+        <span className="flex items-center gap-4">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary" aria-hidden>
+            <TrendingUp size={22} strokeWidth={1.75} />
+          </span>
+          <span>
+            <span className="block font-display text-lg font-bold">{t("summary.howCard")}</span>
+            <span className="block text-sm text-ink-soft">{t("summary.howCardBody")}</span>
+          </span>
+        </span>
+        <ChevronRight size={22} strokeWidth={1.75} className="shrink-0 text-ink-soft transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden />
+      </Link>
 
       <section aria-labelledby="daily">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

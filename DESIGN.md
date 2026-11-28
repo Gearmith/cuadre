@@ -81,6 +81,17 @@ Trama: ondas sinusoidales finas (1px, 12–18% de opacidad) + una roseta guilloc
 - **Tienes en total** = suma de todas las cuentas (las tarjetas restan).
 - **Mover plata** entre cuentas no es gasto ni ingreso: no cambia el total ni el balance del día/mes.
 
+## Modelo: intereses
+
+- Tasas en porcentaje. Deudas: E.A. (anual efectiva) o M.V. (mensual). Cuentas y cajitas: siempre E.A.
+- Conversión: mensual = (1 + E.A.)^(1/12) − 1. Fórmulas en `src/lib/finance.ts` (probadas con casos conocidos).
+- Deuda con tasa y cuota: plan mes a mes (sistema francés), cuotas que faltan, fecha final, intereses por pagar y simulador "¿Y si pago más?".
+- Abono: parte a intereses (sugerida = saldo × tasa mensual) y el resto a capital. "Falta" = monto − capital pagado.
+- Rendimientos de cuentas: estimado diario, mensual y anual con el saldo de hoy, antes de impuestos. "Registrar rendimientos" abre un ingreso prellenado (categoría Inversiones).
+- Proyección: interés compuesto mensual con aporte al final de cada mes; panel "¿Qué tal voy?" (patrimonio neto, ahorro promedio, tasa de ahorro, colchón) con promedios de los últimos 3 meses completos.
+- En celular, Proyección se abre desde la tarjeta "¿Qué tal voy?" del Resumen (la barra inferior tiene 5 destinos); en escritorio está en el menú lateral.
+- Pesos colombianos (y CLP, ARS, PYG) se muestran sin centavos.
+
 ## Componentes clave
 
 - **Banknote:** billete con trama, roseta, rótulo (nombre en mayúsculas), cifra grande, detalle abajo (tipo, bolsillos).

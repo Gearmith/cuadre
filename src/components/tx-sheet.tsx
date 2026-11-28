@@ -20,16 +20,20 @@ import { Field, FormAlert, SubmitButton, useFocusFirstError } from "./ui";
 
 type Mode = TxType | "transfer";
 
+/** Valores sugeridos al abrir el formulario (p. ej. "Registrar rendimientos"). */
+export type EntryPreset = { amount?: number; category?: string; note?: string };
+
 type SheetState = {
   session: number;
   mode: Mode;
   tx: Transaction | null;
   transfer: Transfer | null;
   accountId?: string;
+  preset?: EntryPreset;
 } | null;
 
 type TxSheetApi = {
-  openNew: (mode?: Mode, accountId?: string) => void;
+  openNew: (mode?: Mode, accountId?: string, preset?: EntryPreset) => void;
   openEdit: (entry: Entry) => void;
 };
 
@@ -66,8 +70,8 @@ export function TxSheetProvider({ children }: { children: ReactNode }) {
 
   const api = useMemo<TxSheetApi>(
     () => ({
-      openNew: (mode = "expense", accountId) => {
-        setState((s) => ({ session: (s?.session ?? 0) + 1, mode, tx: null, transfer: null, accountId }));
+      openNew: (mode = "expense", accountId, preset) => {
+        setState((s) => ({ session: (s?.session ?? 0) + 1, mode, tx: null, transfer: null, accountId, preset }));
         setOpen(true);
       },
       openEdit: (entry) => {
@@ -113,7 +117,7 @@ function EntryForm({ state, onDone, onModeChange }: { state: NonNullable<SheetSt
   const t = useTranslations();
   const { accounts, locale } = usePrefs();
   const [mode, setMode] = useState<Mode>(state.mode);
-  const initialAmount = state.tx?.amount ?? state.transfer?.amount;
+  const initialAmount = state.tx?.amount ?? state.transfer?.amount ?? state.preset?.amount;
   const [amount, setAmount] = useState(initialAmount ? amountToInput(initialAmount, locale) : "");
   const editing = Boolean(state.tx || state.transfer);
   const active = orderedAccounts(accounts);
@@ -160,7 +164,16 @@ function EntryForm({ state, onDone, onModeChange }: { state: NonNullable<SheetSt
       {mode === "transfer" ? (
         <TransferForm transfer={state.transfer} defaultFrom={state.accountId} onDone={onDone} amount={amount} setAmount={setAmount} />
       ) : (
-        <TxForm key={mode} type={mode} tx={state.tx} defaultAccount={state.accountId} onDone={onDone} amount={amount} setAmount={setAmount} />
+        <TxForm
+          key={mode}
+          type={mode}
+          tx={state.tx}
+          defaultAccount={state.accountId}
+          preset={state.preset}
+          onDone={onDone}
+          amount={amount}
+          setAmount={setAmount}
+        />
       )}
     </div>
   );
@@ -203,11 +216,19 @@ function AmountField({ value, onChange, error, tone, autoFocus }: { value: strin
 
 type AmountProps = { amount: string; setAmount: (v: string) => void };
 
-function TxForm({ type, tx, defaultAccount, onDone, amount, setAmount }: { type: TxType; tx: Transaction | null; defaultAccount?: string; onDone: () => void } & AmountProps) {
+function TxForm({
+  type,
+  tx,
+  defaultAccount,
+  preset,
+  onDone,
+  amount,
+  setAmount,
+}: { type: TxType; tx: Transaction | null; defaultAccount?: string; preset?: EntryPreset; onDone: () => void } & AmountProps) {
   const t = useTranslations();
   const { locale, today, accounts } = usePrefs();
   const active = orderedAccounts(accounts, tx?.account_id);
-  const [category, setCategory] = useState(tx?.category ?? "");
+  const [category, setCategory] = useState(tx?.category ?? preset?.category ?? "");
   const [accountId, setAccountId] = useState(() => {
     if (tx?.account_id) return tx.account_id;
     const preferred = defaultAccount ?? readLastAccount();
@@ -269,7 +290,7 @@ function TxForm({ type, tx, defaultAccount, onDone, amount, setAmount }: { type:
             {(p) => <input {...p} type="date" name="occurred_on" defaultValue={tx?.occurred_on ?? today} className={inputClass} required />}
           </Field>
           <Field label={t("tx.note")}>
-            {(p) => <input {...p} name="note" maxLength={200} defaultValue={tx?.note ?? ""} placeholder={t("tx.notePlaceholder")} className={inputClass} />}
+            {(p) => <input {...p} name="note" maxLength={200} defaultValue={tx?.note ?? preset?.note ?? ""} placeholder={t("tx.notePlaceholder")} className={inputClass} />}
           </Field>
         </div>
 
@@ -434,6 +455,22 @@ export function EditEntryButton({ entry, label, children }: { entry: Entry; labe
       className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-surface-2 focus-visible:-outline-offset-2"
     >
       {children}
+    </button>
+  );
+}
+
+/** Abre un ingreso ya listo con el rendimiento estimado de una cuenta o cajita. */
+export function RegisterYieldButton({ accountId, amount, note }: { accountId: string; amount: number; note: string }) {
+  const t = useTranslations("accounts");
+  const { openNew } = useTxSheet();
+  return (
+    <button
+      type="button"
+      className={buttonStyles.secondary}
+      onClick={() => openNew("income", accountId, { amount: Math.round(amount), category: "investment", note })}
+    >
+      <Plus size={18} strokeWidth={1.75} aria-hidden className="text-income" />
+      {t("registerYield")}
     </button>
   );
 }

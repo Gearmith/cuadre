@@ -41,7 +41,7 @@ export const getAccounts = cache(async (): Promise<Account[]> => {
   const [accRes, balRes] = await Promise.all([
     supabase
       .from("accounts")
-      .select("id, name, kind, parent_id, color, initial_balance, archived")
+      .select("id, name, kind, parent_id, color, initial_balance, archived, interest_rate")
       .order("created_at", { ascending: true }),
     supabase.rpc("account_balances"),
   ]);
@@ -53,6 +53,7 @@ export const getAccounts = cache(async (): Promise<Account[]> => {
   return (accRes.data ?? []).map((a) => ({
     ...(a as Omit<Account, "balance">),
     initial_balance: Number(a.initial_balance),
+    interest_rate: a.interest_rate === null ? null : Number(a.interest_rate),
     balance: balances.get(a.id) ?? Number(a.initial_balance),
   }));
 });
@@ -109,11 +110,16 @@ export async function accountHasEntries(ids: string[]): Promise<boolean> {
   return (tx.count ?? 0) + (tr.count ?? 0) > 0;
 }
 
-type DebtRow = Omit<Debt, "paid" | "remaining"> & { debt_payments: { amount: number }[] };
+type DebtRow = Omit<Debt, "paid" | "remaining" | "interestPaid"> & { debt_payments: { amount: number; interest: number }[] };
 
 function toDebt(row: DebtRow): Debt {
   const amount = Number(row.amount);
-  const paid = row.debt_payments.reduce((s, p) => s + Number(p.amount), 0);
+  let paid = 0;
+  let interestPaid = 0;
+  for (const p of row.debt_payments) {
+    interestPaid += Number(p.interest ?? 0);
+    paid += Number(p.amount) - Number(p.interest ?? 0);
+  }
   return {
     id: row.id,
     direction: row.direction,
@@ -122,7 +128,11 @@ function toDebt(row: DebtRow): Debt {
     amount,
     due_on: row.due_on,
     created_at: row.created_at,
+    interest_rate: row.interest_rate === null ? null : Number(row.interest_rate),
+    rate_period: row.rate_period ?? "annual",
+    payment_amount: row.payment_amount === null ? null : Number(row.payment_amount),
     paid,
+    interestPaid,
     remaining: Math.max(amount - paid, 0),
   };
 }
@@ -131,7 +141,7 @@ export async function getDebts(): Promise<Debt[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("debts")
-    .select("id, direction, person, description, amount, due_on, created_at, debt_payments(amount)")
+    .select("id, direction, person, description, amount, due_on, created_at, interest_rate, rate_period, payment_amount, debt_payments(amount, interest)")
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
   return (data as DebtRow[] | null ?? []).map(toDebt);
@@ -142,12 +152,12 @@ export async function getDebt(id: string): Promise<{ debt: Debt; payments: DebtP
   const [debtRes, payRes] = await Promise.all([
     supabase
       .from("debts")
-      .select("id, direction, person, description, amount, due_on, created_at, debt_payments(amount)")
+      .select("id, direction, person, description, amount, due_on, created_at, interest_rate, rate_period, payment_amount, debt_payments(amount, interest)")
       .eq("id", id)
       .maybeSingle<DebtRow>(),
     supabase
       .from("debt_payments")
-      .select("id, debt_id, amount, paid_on, note")
+      .select("id, debt_id, amount, interest, paid_on, note")
       .eq("debt_id", id)
       .order("paid_on", { ascending: false })
       .order("created_at", { ascending: false }),
@@ -157,6 +167,31 @@ export async function getDebt(id: string): Promise<{ debt: Debt; payments: DebtP
   if (!debtRes.data) return null;
   return {
     debt: toDebt(debtRes.data),
-    payments: (payRes.data ?? []).map((p) => ({ ...p, amount: Number(p.amount) }) as DebtPayment),
+    payments: (payRes.data ?? []).map((p) => ({ ...p, amount: Number(p.amount), interest: Number(p.interest ?? 0) }) as DebtPayment),
   };
+}
+
+/** Promedios de los últimos meses completos (sin contar el actual) para el panel "¿Qué tal voy?". */
+export async function getMonthlyAverages(today: string, months = 3): Promise<{ income: number; expense: number; months: number }> {
+  const supabase = await createClient();
+  const end = new Date(today.slice(0, 7) + "-01T12:00:00Z");
+  const start = new Date(end);
+  start.setUTCMonth(start.getUTCMonth() - months);
+  const { data, error } = await supabase
+    .from("transactions")
+    .select("type, amount, occurred_on")
+    .gte("occurred_on", start.toISOString().slice(0, 10))
+    .lt("occurred_on", end.toISOString().slice(0, 10));
+  if (error) throw new Error(error.message);
+  const rows = data ?? [];
+  let income = 0;
+  let expense = 0;
+  const seen = new Set<string>();
+  for (const r of rows) {
+    seen.add((r.occurred_on as string).slice(0, 7));
+    if (r.type === "income") income += Number(r.amount);
+    else expense += Number(r.amount);
+  }
+  const n = Math.max(seen.size, 1);
+  return { income: income / n, expense: expense / n, months: seen.size };
 }

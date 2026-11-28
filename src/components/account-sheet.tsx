@@ -149,6 +149,27 @@ function AccountForm({
         )}
       </Field>
 
+      {kind !== "credit" ? (
+        <Field label={t("accounts.rate")} hint={t("accounts.rateHint")} error={err("interest_rate")}>
+          {(p) => (
+            <div className="relative">
+              <input
+                {...p}
+                name="interest_rate"
+                inputMode="decimal"
+                autoComplete="off"
+                defaultValue={account?.interest_rate != null ? String(account.interest_rate).replace(".", locale === "es" ? "," : ".") : ""}
+                placeholder={locale === "es" ? "Ej: 9,5" : "E.g. 9.5"}
+                className={`${inputClass} num pr-9 text-xl! font-bold`}
+              />
+              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-ink-soft" aria-hidden>
+                %
+              </span>
+            </div>
+          )}
+        </Field>
+      ) : null}
+
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">{t("accounts.color")}</legend>
         <div className="flex flex-wrap gap-3">

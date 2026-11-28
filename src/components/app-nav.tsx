@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, HandCoins, LayoutGrid, Settings, WalletCards } from "lucide-react";
+import { ArrowLeftRight, HandCoins, LayoutGrid, Settings, TrendingUp, WalletCards } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { BrandMark } from "./brand";
@@ -12,6 +12,9 @@ const ITEMS = [
   { href: "/debts", key: "debts", icon: HandCoins },
   { href: "/settings", key: "settings", icon: Settings },
 ] as const;
+
+/** En escritorio hay espacio para más destinos; en celular Proyección se abre desde el Resumen. */
+const SIDE_ITEMS = [...ITEMS.slice(0, 4), { href: "/planner", key: "planner", icon: TrendingUp }, ITEMS[4]] as const;
 
 function useIsActive() {
   const pathname = usePathname();
@@ -29,7 +32,7 @@ export function SideNav() {
       </Link>
       <nav aria-label={t("nav.main")}>
         <ul className="flex flex-col gap-1">
-          {ITEMS.map(({ href, key, icon: Icon }) => {
+          {SIDE_ITEMS.map(({ href, key, icon: Icon }) => {
             const active = isActive(href);
             return (
               <li key={href}>

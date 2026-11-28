@@ -7,7 +7,7 @@ import { accountHasEntries } from "@/lib/data";
 import { parseSignedAmount } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
-import { isUuid, readLocale, requireUser, str } from "./helpers";
+import { isUuid, readLocale, readPercent, requireUser, str } from "./helpers";
 
 export async function saveAccount(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requireUser();
@@ -19,8 +19,10 @@ export async function saveAccount(_prev: ActionState, form: FormData): Promise<A
   const parentId = str(form, "parent_id", 36) || null;
   const rawInitial = str(form, "initial_balance", 32);
   const initial = rawInitial ? parseSignedAmount(rawInitial, locale) : 0;
+  const interestRate = readPercent(form, "interest_rate", 100);
 
   const fieldErrors: Record<string, string> = {};
+  if (Number.isNaN(interestRate)) fieldErrors.interest_rate = "errors.rate";
   if (!name) fieldErrors.name = "errors.accountName";
   if (!isKind(kind)) return { error: "errors.generic" };
   if (!isNoteColor(color)) return { error: "errors.generic" };
@@ -37,6 +39,7 @@ export async function saveAccount(_prev: ActionState, form: FormData): Promise<A
     parent_id: kind === "pocket" ? parentId : null,
     // En una tarjeta de crédito la persona escribe lo que debe; se guarda en negativo.
     initial_balance: kind === "credit" ? -Math.abs(initial ?? 0) : initial,
+    interest_rate: kind === "credit" ? null : interestRate,
   };
   const { error } = id
     ? await supabase.from("accounts").update(values).eq("id", id)

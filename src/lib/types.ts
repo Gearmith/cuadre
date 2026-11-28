@@ -22,6 +22,8 @@ export type Account = {
   color: NoteColor;
   initial_balance: number;
   archived: boolean;
+  /** Tasa efectiva anual en %, si la cuenta paga rendimientos. */
+  interest_rate: number | null;
   balance: number;
 };
 
@@ -46,6 +48,8 @@ export type DebtPayment = {
   id: string;
   debt_id: string;
   amount: number;
+  /** Parte del abono que fue a intereses. */
+  interest: number;
   paid_on: string;
   note: string | null;
 };
@@ -58,7 +62,12 @@ export type Debt = {
   amount: number;
   due_on: string | null;
   created_at: string;
+  interest_rate: number | null;
+  rate_period: "annual" | "monthly";
+  payment_amount: number | null;
+  /** Capital pagado (abonos menos intereses). */
   paid: number;
+  interestPaid: number;
   remaining: number;
 };
 

@@ -8,6 +8,9 @@ export function isCurrency(value: unknown): value is Currency {
 
 const formatters = new Map<string, Intl.NumberFormat>();
 
+/** Monedas en las que no se usan centavos en la vida diaria. */
+const NO_CENTS = new Set(["COP", "CLP", "PYG", "ARS"]);
+
 function getFormatter(locale: string, currency: string, signed: boolean) {
   const key = `${locale}|${currency}|${signed}`;
   let f = formatters.get(key);
@@ -17,7 +20,7 @@ function getFormatter(locale: string, currency: string, signed: boolean) {
       currency,
       currencyDisplay: "narrowSymbol",
       signDisplay: signed ? "exceptZero" : "auto",
-      maximumFractionDigits: 2,
+      maximumFractionDigits: NO_CENTS.has(currency) ? 0 : 2,
       minimumFractionDigits: 0,
     });
     formatters.set(key, f);
@@ -53,8 +56,11 @@ export function parseAmount(raw: string, locale: string): number | null {
 
 /** Valor para rellenar un campo de monto al editar. */
 export function amountToInput(value: number, locale: string) {
-  const fixed = Number.isInteger(value) ? String(value) : value.toFixed(2);
-  return fixed.replace(".", decimalSeparator(locale));
+  return new Intl.NumberFormat(locale === "es" ? "es-CO" : "en-US", {
+    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+    useGrouping: true,
+  }).format(value);
 }
 
 /** Como parseAmount, pero acepta negativos y cero (saldo inicial de una tarjeta, por ejemplo). */

@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
-import { isUuid, readAmount, readDate, readLocale, requireUser, str } from "./helpers";
+import { parseAmount } from "@/lib/money";
+import { isUuid, readAmount, readDate, readLocale, readPercent, requireUser, str } from "./helpers";
 
 export async function saveDebt(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requireUser();
@@ -16,8 +17,14 @@ export async function saveDebt(_prev: ActionState, form: FormData): Promise<Acti
   const amount = readAmount(form, locale);
   const dueRaw = str(form, "due_on", 10);
   const dueOn = dueRaw ? readDate(form, "due_on") : null;
+  const interestRate = readPercent(form, "interest_rate", 1000);
+  const ratePeriod = str(form, "rate_period", 8) === "monthly" ? "monthly" : "annual";
+  const paymentRaw = str(form, "payment_amount", 32);
+  const paymentAmount = paymentRaw ? parseAmount(paymentRaw, locale) : null;
 
   const fieldErrors: Record<string, string> = {};
+  if (Number.isNaN(interestRate)) fieldErrors.interest_rate = "errors.rate";
+  if (paymentRaw && paymentAmount === null) fieldErrors.payment_amount = "errors.amount";
   if (direction !== "i_owe" && direction !== "owed_to_me") return { error: "errors.generic" };
   if (!person) fieldErrors.person = "errors.person";
   if (amount === null) fieldErrors.amount = "errors.amount";
@@ -26,7 +33,16 @@ export async function saveDebt(_prev: ActionState, form: FormData): Promise<Acti
   if (Object.keys(fieldErrors).length) return { fieldErrors };
 
   const supabase = await createClient();
-  const values = { direction, person, description, amount, due_on: dueOn };
+  const values = {
+    direction,
+    person,
+    description,
+    amount,
+    due_on: dueOn,
+    interest_rate: interestRate,
+    rate_period: ratePeriod,
+    payment_amount: paymentAmount,
+  };
   const { error } = id
     ? await supabase.from("debts").update(values).eq("id", id)
     : await supabase.from("debts").insert(values);
@@ -55,17 +71,21 @@ export async function savePayment(_prev: ActionState, form: FormData): Promise<A
   const amount = readAmount(form, locale);
   const paidOn = readDate(form, "paid_on");
   const note = str(form, "note", 200) || null;
+  const interestRaw = str(form, "interest", 32);
+  const interest = interestRaw ? (/^0+([.,]0+)?$/.test(interestRaw) ? 0 : parseAmount(interestRaw, locale)) : 0;
 
   const fieldErrors: Record<string, string> = {};
   if (!isUuid(debtId)) return { error: "errors.generic" };
   if (amount === null) fieldErrors.amount = "errors.amount";
+  if (interest === null) fieldErrors.interest = "errors.interestPart";
+  else if (amount !== null && interest > amount) fieldErrors.interest = "errors.interestTooBig";
   if (!paidOn) fieldErrors.paid_on = "errors.date";
   if (Object.keys(fieldErrors).length) return { fieldErrors };
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("debt_payments")
-    .insert({ debt_id: debtId, amount, paid_on: paidOn, note });
+    .insert({ debt_id: debtId, amount, interest, paid_on: paidOn, note });
   if (error) return { error: "errors.save" };
   revalidatePath("/[locale]", "layout");
   return { ok: true, message: "toast.paymentSaved" };

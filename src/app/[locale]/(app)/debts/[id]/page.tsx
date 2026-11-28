@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { DebtPlan } from "@/components/debt-plan";
 import { DebtSheetButton, PaymentSheetButton } from "@/components/debt-sheet";
 import { Money } from "@/components/money";
 import { buttonStyles } from "@/components/styles";
@@ -72,10 +73,44 @@ export default async function DebtPage({ params }: PageProps<"/[locale]/debts/[i
         </div>
 
         <div className="mt-6 flex flex-wrap gap-2">
-          {!settled ? <PaymentSheetButton debtId={debt.id} suggested={debt.remaining} /> : null}
+          {!settled ? <PaymentSheetButton debt={debt} /> : null}
           <DebtSheetButton debt={debt} />
         </div>
       </section>
+
+      {!settled ? (
+        <section aria-labelledby="interest">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="interest" className="font-display text-xl font-bold">
+              {t("debts.interestSection")}
+            </h2>
+            {debt.interest_rate ? (
+              <span className="num text-lg font-bold text-ink-soft">
+                {new Intl.NumberFormat(locale === "es" ? "es-CO" : "en-US", { maximumFractionDigits: 2 }).format(debt.interest_rate)} %{" "}
+                {t(debt.rate_period === "monthly" ? "debts.monthly" : "debts.annual")}
+              </span>
+            ) : null}
+          </div>
+          {debt.interest_rate ? (
+            <DebtPlan
+              remaining={debt.remaining}
+              rate={debt.interest_rate}
+              period={debt.rate_period}
+              payment={debt.payment_amount}
+              locale={locale}
+              currency={prefs.currency}
+              today={prefs.today}
+            />
+          ) : (
+            <p className="rounded-panel border border-dashed border-line px-4 py-5 text-ink-soft">{t("debts.noPlan")}</p>
+          )}
+          {debt.interestPaid > 0 ? (
+            <p className="mt-3 text-sm text-ink-soft">
+              {t("debts.interestPaid")}: <Money value={debt.interestPaid} {...money} className="font-semibold text-ink" />
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       <section aria-labelledby="payments">
         <h2 id="payments" className="mb-3 font-display text-xl font-bold">
@@ -88,7 +123,13 @@ export default async function DebtPage({ params }: PageProps<"/[locale]/debts/[i
                 <div className="flex items-baseline justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-semibold">{formatShortDate(p.paid_on, locale)}</p>
-                    {p.note ? <p className="truncate text-sm text-ink-soft">{p.note}</p> : null}
+                    {p.note || p.interest > 0 ? (
+                      <p className="truncate text-sm text-ink-soft">
+                        {[p.note, p.interest > 0 ? t("debts.paymentInterestRow", { amount: formatMoney(p.interest, locale, prefs.currency) }) : null]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    ) : null}
                   </div>
                   <Money value={p.amount} {...money} className="text-base font-medium" />
                 </div>

@@ -29,3 +29,11 @@ export function readLocale(form: FormData) {
 
 export const isUuid = (v: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
+/** Lee un porcentaje ("1,9" o "12.5"). Vacío = null; inválido = NaN. */
+export function readPercent(form: FormData, key: string, max: number): number | null {
+  const raw = str(form, key, 12).replace("%", "").replace(",", ".").trim();
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 && n <= max ? n : NaN;
+}

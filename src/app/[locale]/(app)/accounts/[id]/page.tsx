@@ -10,7 +10,8 @@ import { Ledger } from "@/components/ledger";
 import { MonthSwitcher } from "@/components/month-switcher";
 import { EmptyState } from "@/components/states";
 import { buttonStyles } from "@/components/styles";
-import { QuickActions } from "@/components/tx-sheet";
+import { QuickActions, RegisterYieldButton } from "@/components/tx-sheet";
+import { yieldFor } from "@/lib/finance";
 import { Link } from "@/i18n/navigation";
 import { archiveAccount, deleteAccount } from "@/lib/actions/accounts";
 import { isUuid } from "@/lib/actions/helpers";
@@ -44,6 +45,9 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   const fmt = (v: number) => formatMoney(v, locale, prefs.currency);
   const Icon = KIND_ICONS[account.kind];
   const monthName = formatDay(`${month}-01`, locale, { month: "long" }).toLowerCase();
+  // Rendimiento sólo sobre el saldo propio (los bolsillos tienen su propia tasa).
+  const yields = yieldFor(Math.max(account.balance, 0), account.interest_rate ?? 0);
+  const pct = (v: number) => new Intl.NumberFormat(locale === "es" ? "es-CO" : "en-US", { maximumFractionDigits: 2 }).format(v) + " %";
 
   return (
     <div className="flex flex-col gap-6">
@@ -87,6 +91,39 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
         {!account.archived ? <QuickActions accountId={account.id} /> : null}
         <AccountSheetButton variant="edit" account={account} className="sm:ml-auto" />
       </div>
+
+      {account.kind !== "credit" && !account.archived ? (
+        <section aria-labelledby="yields">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="yields" className="font-display text-xl font-bold">
+              {t("accounts.yields")}
+            </h2>
+            {account.interest_rate ? <span className="num text-lg font-bold text-ink-soft">{t("accounts.rateBadge", { rate: pct(account.interest_rate) })}</span> : null}
+          </div>
+          {account.interest_rate ? (
+            <>
+              <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-panel border border-line bg-line">
+                {[
+                  { label: t("accounts.yieldDay"), value: yields.daily },
+                  { label: t("accounts.yieldMonth"), value: yields.monthly },
+                  { label: t("accounts.yieldYear"), value: yields.yearly },
+                ].map((y) => (
+                  <div key={y.label} className="bg-surface px-3 py-3 sm:px-4">
+                    <dt className="text-sm text-ink-soft">{y.label}</dt>
+                    <dd className="num mt-0.5 text-lg font-bold text-income sm:text-xl">+{fmt(y.value)}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-ink-soft">{t("accounts.yieldNote")}</p>
+                <RegisterYieldButton accountId={account.id} amount={yields.monthly} note={t("accounts.yields")} />
+              </div>
+            </>
+          ) : (
+            <p className="rounded-panel border border-dashed border-line px-4 py-5 text-ink-soft">{t("accounts.noRate")}</p>
+          )}
+        </section>
+      ) : null}
 
       {account.kind !== "pocket" && account.kind !== "credit" && !account.archived ? (
         <section aria-labelledby="pockets">
