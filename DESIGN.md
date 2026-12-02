@@ -96,7 +96,7 @@ Trama: ondas sinusoidales finas (1px, 12–18% de opacidad) + una roseta guilloc
 ## Componentes clave
 
 - **Banknote:** billete con trama, roseta, rótulo (nombre en mayúsculas), cifra grande, detalle abajo (tipo, bolsillos).
-- **Ledger:** grupos por día; cabecera con fecha y neto del día; filas con ícono de categoría, categoría + cuenta/nota, monto con signo. Movimientos entre cuentas: ícono de flechas, "Bancolombia → Nu", monto en tinta neutra.
+- **Ledger:** grupos por día; cabecera con fecha y neto del día; filas con ícono de categoría, categoría + cuenta/nota, monto con signo. Movimientos entre cuentas: ícono de flechas, "Bancolombia → Nu", monto en tinta neutra. La ruta ocupa hasta 2 líneas (nombres largos) y nunca ensancha la pantalla: la lista y las columnas que la contienen llevan `min-w-0` / `minmax(0, …)`.
 - **Diálogos:** nunca deben desplazarse de lado. `fieldset` con `min-inline-size: 0`, campos de fecha sin apariencia nativa (Safari en iPhone los ensancha) y grillas con `grid-cols-1` en celular.
 - **Diálogo de movimiento:** selector Gasto / Ingreso / Mover; monto grande; cuenta (chips con el color de cada billete); categoría; fecha; nota.
 - **Estados:** vacío (qué hacer), carga (esqueletos con forma), error (qué pasó + reintentar). Sin cuentas: invitación a crear las primeras con atajos (Bancolombia, Nu, Efectivo, Tarjeta).

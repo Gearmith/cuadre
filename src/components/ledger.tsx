@@ -58,7 +58,7 @@ export async function Ledger({ entries, accounts, locale, currency, today, headi
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-4">
       {groupByDay(entries, focusAccountId).map(([day, { net, items }]) => (
         <section key={day} id={`day-${day}`} aria-labelledby={`h-${day}`} className="scroll-mt-20 overflow-hidden rounded-panel border border-line bg-surface">
           <header className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-2.5">
@@ -89,7 +89,7 @@ export async function Ledger({ entries, accounts, locale, currency, today, headi
                         <ArrowLeftRight size={18} strokeWidth={1.75} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold">{route}</span>
+                        <span className="line-clamp-2 font-semibold break-words">{route}</span>
                         <span className="block truncate text-sm text-ink-soft">{entry.note || t("tx.transfers")}</span>
                       </span>
                       <Money

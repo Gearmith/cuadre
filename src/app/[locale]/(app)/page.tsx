@@ -155,7 +155,7 @@ export default async function SummaryPage({ searchParams }: PageProps<"/[locale]
         </div>
       </section>
 
-      <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section aria-labelledby="recent">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 id="recent" className="font-display text-xl font-bold">
