@@ -79,6 +79,7 @@ Trama: ondas sinusoidales finas (1px, 12–18% de opacidad) + una roseta guilloc
 - **Cuenta** (`bank`), **Efectivo** (`cash`), **Tarjeta de crédito** (`credit`, saldo normalmente negativo) y **Bolsillo o cajita** (`pocket`, siempre dentro de otra cuenta).
 - Saldo de cuenta = saldo inicial + ingresos − gastos + lo que entra por movimientos − lo que sale.
 - **Tienes en total** = suma de todas las cuentas (las tarjetas restan).
+- En el Resumen, cada billete muestra por defecto lo **disponible** (sin bolsillos). El botón "Incluir bolsillos" (chip con alcancía, `aria-pressed`) cambia a la cuenta más sus bolsillos. Componente `src/components/accounts-view.tsx`.
 - **Mover plata** entre cuentas no es gasto ni ingreso: no cambia el total ni el balance del día/mes.
 
 ## Modelo: intereses
@@ -96,6 +97,7 @@ Trama: ondas sinusoidales finas (1px, 12–18% de opacidad) + una roseta guilloc
 
 - **Banknote:** billete con trama, roseta, rótulo (nombre en mayúsculas), cifra grande, detalle abajo (tipo, bolsillos).
 - **Ledger:** grupos por día; cabecera con fecha y neto del día; filas con ícono de categoría, categoría + cuenta/nota, monto con signo. Movimientos entre cuentas: ícono de flechas, "Bancolombia → Nu", monto en tinta neutra.
+- **Diálogos:** nunca deben desplazarse de lado. `fieldset` con `min-inline-size: 0`, campos de fecha sin apariencia nativa (Safari en iPhone los ensancha) y grillas con `grid-cols-1` en celular.
 - **Diálogo de movimiento:** selector Gasto / Ingreso / Mover; monto grande; cuenta (chips con el color de cada billete); categoría; fecha; nota.
 - **Estados:** vacío (qué hacer), carga (esqueletos con forma), error (qué pasó + reintentar). Sin cuentas: invitación a crear las primeras con atajos (Bancolombia, Nu, Efectivo, Tarjeta).
 

@@ -69,6 +69,7 @@
     "totalHint": "La suma de todas tus cuentas, bolsillos y cajitas. Las tarjetas de crédito restan.",
     "accounts": "Tus cuentas",
     "manageAccounts": "Ver cuentas",
+    "includePockets": "Incluir bolsillos",
     "howCard": "¿Qué tal voy?",
     "howCardBody": "Patrimonio, ahorro, colchón y cuánto tendrías con interés compuesto.",
     "howCardLink": "Ver proyección"

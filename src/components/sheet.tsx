@@ -52,7 +52,7 @@ export function Sheet({
               <X size={20} strokeWidth={1.75} aria-hidden />
             </button>
           </header>
-          <div className="overflow-y-auto px-5 pt-4 pb-6 pb-safe">{children}</div>
+          <div className="overflow-x-hidden overflow-y-auto px-5 pt-4 pb-6 pb-safe">{children}</div>
         </div>
       ) : null}
     </dialog>

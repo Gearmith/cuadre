@@ -2,6 +2,7 @@ import { ArrowLeftRight, ChevronRight, TrendingUp } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { AccountNote } from "@/components/account-note";
+import { AccountsView } from "@/components/accounts-view";
 import { AccountSheetButton, StarterAccounts } from "@/components/account-sheet";
 import { Banknote, NoteLabel } from "@/components/banknote";
 import { DailyBars } from "@/components/daily-bars";
@@ -104,13 +105,15 @@ export default async function SummaryPage({ searchParams }: PageProps<"/[locale]
           ) : null}
         </div>
         {groups.length ? (
-          <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-            {groups.map(({ account, pockets, total }) => (
-              <li key={account.id}>
-                <AccountNote account={account} total={total} pocketCount={pockets.length} {...money} />
-              </li>
-            ))}
-          </ul>
+          <AccountsView hasPockets={groups.some((g) => g.pockets.length > 0)}>
+            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+              {groups.map(({ account, pockets, total }) => (
+                <li key={account.id}>
+                  <AccountNote account={account} total={total} available={account.balance} pocketCount={pockets.length} {...money} />
+                </li>
+              ))}
+            </ul>
+          </AccountsView>
         ) : (
           <div className="rounded-panel border-2 border-dashed border-line bg-surface p-5">
             <p className="font-display text-lg font-bold">{t("accounts.emptyTitle")}</p>

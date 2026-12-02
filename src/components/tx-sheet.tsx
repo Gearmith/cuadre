@@ -285,7 +285,7 @@ function TxForm({
           ) : null}
         </fieldset>
 
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label={t("tx.date")} error={err("occurred_on")}>
             {(p) => <input {...p} type="date" name="occurred_on" defaultValue={tx?.occurred_on ?? today} className={inputClass} required />}
           </Field>
@@ -355,7 +355,7 @@ function TransferForm({ transfer, defaultFrom, onDone, amount, setAmount }: { tr
           disabledId={from}
         />
 
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label={t("tx.date")} error={err("occurred_on")}>
             {(p) => <input {...p} type="date" name="occurred_on" defaultValue={transfer?.occurred_on ?? today} className={inputClass} required />}
           </Field>

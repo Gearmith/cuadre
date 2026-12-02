@@ -69,6 +69,7 @@
     "totalHint": "The sum of all your accounts and pockets. Credit cards subtract.",
     "accounts": "Your accounts",
     "manageAccounts": "See accounts",
+    "includePockets": "Include pockets",
     "howCard": "How am I doing?",
     "howCardBody": "Net worth, savings, safety cushion and how much you'd have with compound interest.",
     "howCardLink": "See projection"

@@ -119,6 +119,19 @@ body {
   outline-offset: 2px;
 }
 
+/* Formularios: que nada pida más ancho que la pantalla (Safari en iPhone) */
+fieldset {
+  min-inline-size: 0;
+}
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: start;
+}
+
 /* Diálogo: hoja inferior en celular, ventana centrada en escritorio */
 dialog.sheet {
   margin: auto auto 0;
@@ -132,6 +145,7 @@ dialog.sheet {
   padding: 0;
   border: 0;
   overscroll-behavior: contain;
+  overflow-x: hidden;
 }
 dialog.sheet::backdrop {
   background: rgb(6 24 21 / 0.6);

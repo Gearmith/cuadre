@@ -9,19 +9,25 @@ import { Banknote, NoteLabel } from "./banknote";
 export async function AccountNote({
   account,
   total,
+  available,
   pocketCount,
   locale,
   currency,
 }: {
   account: Account;
   total: number;
+  /** Saldo sin bolsillos. Si se da, el billete lo muestra hasta que se pida el total con bolsillos (ver AccountsView). */
+  available?: number;
   pocketCount: number;
   locale: string;
   currency: string;
 }) {
   const t = await getTranslations("accounts");
   const Icon = KIND_ICONS[account.kind];
-  const negative = total < 0;
+  const hasPockets = account.kind !== "pocket" && pocketCount > 0;
+  const shown = hasPockets ? available : undefined;
+  const withPockets = `${t(`kinds.${account.kind}`)} · ${t("pockets", { count: pocketCount })}`;
+  const amountClass = (value: number) => `num text-[1.75rem] leading-none font-bold sm:text-[2rem] ${value < 0 ? "text-note-accent" : ""}`;
   return (
     <Link
       href={`/accounts/${account.id}`}
@@ -33,13 +39,24 @@ export async function AccountNote({
             <NoteLabel>{account.name}</NoteLabel>
           </div>
           <div>
-            <p className={`num text-[1.75rem] leading-none font-bold sm:text-[2rem] ${negative ? "text-note-accent" : ""}`}>
-              {formatMoney(total, locale, currency)}
-            </p>
+            {shown !== undefined ? (
+              <>
+                <p className={`${amountClass(shown)} group-data-[pockets=true]/accts:hidden`}>{formatMoney(shown, locale, currency)}</p>
+                <p className={`${amountClass(total)} hidden group-data-[pockets=true]/accts:block`}>{formatMoney(total, locale, currency)}</p>
+              </>
+            ) : (
+              <p className={amountClass(total)}>{formatMoney(total, locale, currency)}</p>
+            )}
             <p className="mt-1.5 flex items-center gap-1.5 text-sm opacity-85">
               <Icon size={15} strokeWidth={1.75} className="shrink-0 text-note-accent" aria-hidden />
-              {t(`kinds.${account.kind}`)}
-              {account.kind !== "pocket" && pocketCount ? ` · ${t("pockets", { count: pocketCount })}` : ""}
+              {shown !== undefined ? (
+                <>
+                  <span className="group-data-[pockets=true]/accts:hidden">{t("available")}</span>
+                  <span className="hidden group-data-[pockets=true]/accts:inline">{withPockets}</span>
+                </>
+              ) : (
+                <span>{hasPockets ? withPockets : t(`kinds.${account.kind}`)}</span>
+              )}
             </p>
           </div>
         </div>
