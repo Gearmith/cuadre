@@ -1,4 +1,5 @@
 import { Banknote, CreditCard, Landmark, PiggyBank, type LucideIcon } from "lucide-react";
+import type { EntryNames } from "./entry-search";
 import type { Account, AccountKind, NoteColor } from "./types";
 
 export const ACCOUNT_KINDS: AccountKind[] = ["bank", "cash", "credit", "pocket"];
@@ -40,4 +41,16 @@ export function groupAccounts(accounts: Account[]) {
 export function accountLabel(account: Account, byId: Map<string, Account>) {
   const parent = account.parent_id ? byId.get(account.parent_id) : undefined;
   return parent ? `${parent.name} › ${account.name}` : account.name;
+}
+
+/** Nombres visibles de cuentas y categorías, para buscar y exportar. */
+export function entryNames(accounts: Account[], category: EntryNames["category"]): EntryNames {
+  const byId = new Map(accounts.map((a) => [a.id, a]));
+  return {
+    category,
+    account: (id) => {
+      const a = id ? byId.get(id) : undefined;
+      return a ? accountLabel(a, byId) : "";
+    },
+  };
 }
