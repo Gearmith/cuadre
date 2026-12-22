@@ -5,12 +5,14 @@ import { notFound } from "next/navigation";
 import { AccountNote } from "@/components/account-note";
 import { AccountSheetButton } from "@/components/account-sheet";
 import { Banknote, NoteLabel } from "@/components/banknote";
+import { CardPanel } from "@/components/card-panel";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { GoalProgress } from "@/components/goal-progress";
 import { Ledger } from "@/components/ledger";
 import { MonthSwitcher } from "@/components/month-switcher";
 import { EmptyState } from "@/components/states";
 import { buttonStyles } from "@/components/styles";
-import { QuickActions, RegisterYieldButton } from "@/components/tx-sheet";
+import { MoveMoneyButton, QuickActions, RegisterYieldButton } from "@/components/tx-sheet";
 import { yieldFor } from "@/lib/finance";
 import { Link } from "@/i18n/navigation";
 import { archiveAccount, deleteAccount } from "@/lib/actions/accounts";
@@ -91,6 +93,31 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
         {!account.archived ? <QuickActions accountId={account.id} /> : null}
         <AccountSheetButton variant="edit" account={account} className="sm:ml-auto" />
       </div>
+
+      {account.kind === "credit" ? (
+        <section aria-labelledby="card">
+          <h2 id="card" className="mb-3 font-display text-xl font-bold">
+            {t("accounts.card")}
+          </h2>
+          <CardPanel account={account} today={prefs.today} {...money} />
+        </section>
+      ) : null}
+
+      {account.kind === "pocket" ? (
+        <section aria-labelledby="goal">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="goal" className="font-display text-xl font-bold">
+              {t("accounts.goal")}
+            </h2>
+            {!account.archived ? <MoveMoneyButton to={account.id} from={account.parent_id ?? undefined} label={t("accounts.addMoney")} /> : null}
+          </div>
+          {account.goal_amount !== null ? (
+            <GoalProgress account={account} today={prefs.today} {...money} />
+          ) : (
+            <p className="rounded-panel border border-dashed border-line px-4 py-5 text-ink-soft">{t("accounts.noGoal")}</p>
+          )}
+        </section>
+      ) : null}
 
       {account.kind !== "credit" && !account.archived ? (
         <section aria-labelledby="yields">
