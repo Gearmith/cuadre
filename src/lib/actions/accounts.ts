@@ -4,10 +4,18 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isKind, isNoteColor } from "@/lib/accounts";
 import { accountHasEntries } from "@/lib/data";
-import { parseSignedAmount } from "@/lib/money";
+import { parseAmount, parseSignedAmount } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
-import { isUuid, readLocale, readPercent, requireUser, str } from "./helpers";
+import { isUuid, readDate, readLocale, readPercent, requireUser, str } from "./helpers";
+
+/** Día del mes (1 a 31). Vacío = null; inválido = NaN. */
+function readDay(form: FormData, key: string): number | null {
+  const raw = str(form, key, 2);
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= 31 ? n : NaN;
+}
 
 export async function saveAccount(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requireUser();
@@ -29,6 +37,31 @@ export async function saveAccount(_prev: ActionState, form: FormData): Promise<A
   if (kind === "pocket" && (!parentId || !isUuid(parentId))) fieldErrors.parent_id = "errors.parent";
   if (initial === null) fieldErrors.initial_balance = "errors.initialBalance";
   if (id && !isUuid(id)) return { error: "errors.generic" };
+
+  const optionalAmount = (key: string) => {
+    const raw = str(form, key, 32);
+    const value = raw ? parseAmount(raw, locale) : null;
+    if (raw && value === null) fieldErrors[key] = "errors.amount";
+    return value;
+  };
+  const extras = { goal_amount: null, goal_date: null, credit_limit: null, statement_day: null, payment_day: null } as Record<string, string | number | null>;
+  if (kind === "pocket") {
+    extras.goal_amount = optionalAmount("goal_amount");
+    if (str(form, "goal_date", 10)) {
+      extras.goal_date = readDate(form, "goal_date");
+      if (!extras.goal_date) fieldErrors.goal_date = "errors.date";
+      else if (!str(form, "goal_amount", 32)) fieldErrors.goal_amount = "errors.goalAmount";
+    }
+  }
+  if (kind === "credit") {
+    extras.credit_limit = optionalAmount("credit_limit");
+    const statementDay = readDay(form, "statement_day");
+    const paymentDay = readDay(form, "payment_day");
+    if (Number.isNaN(statementDay) || (statementDay === null && paymentDay !== null)) fieldErrors.statement_day = "errors.day";
+    if (Number.isNaN(paymentDay) || (paymentDay === null && statementDay !== null)) fieldErrors.payment_day = "errors.day";
+    extras.statement_day = statementDay;
+    extras.payment_day = paymentDay;
+  }
   if (Object.keys(fieldErrors).length) return { fieldErrors };
 
   const supabase = await createClient();
@@ -56,6 +89,7 @@ export async function saveAccount(_prev: ActionState, form: FormData): Promise<A
     // En una tarjeta de crédito la persona escribe lo que debe; se guarda en negativo.
     initial_balance: initialBalance,
     interest_rate: kind === "credit" ? null : interestRate,
+    ...extras,
   };
   const { error } = id
     ? await supabase.from("accounts").update(values).eq("id", id)

@@ -24,6 +24,13 @@ export type Account = {
   archived: boolean;
   /** Tasa efectiva anual en %, si la cuenta paga rendimientos. */
   interest_rate: number | null;
+  /** Bolsillos: cuánto se quiere juntar y para cuándo. */
+  goal_amount: number | null;
+  goal_date: string | null;
+  /** Tarjetas: cupo, día de corte y día límite de pago (31 = último del mes). */
+  credit_limit: number | null;
+  statement_day: number | null;
+  payment_day: number | null;
   balance: number;
 };
 

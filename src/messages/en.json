@@ -13,7 +13,8 @@
     "add": "Add transaction",
     "skip": "Skip to content",
     "accounts": "Accounts",
-    "planner": "Projection"
+    "planner": "Projection",
+    "budgets": "Budget"
   },
   "auth": {
     "tagline": "Balance your money from anywhere.",
@@ -124,7 +125,30 @@
     "editTransferRow": "Edit transfer of {amount} from {from} to {to}",
     "transfers": "Transfers",
     "needAccount": "Create an account first to log transactions.",
-    "goToAccounts": "Create account"
+    "goToAccounts": "Create account",
+    "repeats": "Repeat a frequent one",
+    "repeat": "Repeat today",
+    "search": "Search",
+    "searchPlaceholder": "Note, category, account or amount",
+    "filters": "Filters",
+    "period": "Period",
+    "periods": {
+      "month": "Selected month",
+      "3m": "Three months, up to the selected one",
+      "year": "This year",
+      "all": "All history"
+    },
+    "anyCategory": "All",
+    "anyAccount": "All",
+    "apply": "Apply filters",
+    "clear": "Clear filters",
+    "results": "{count, plural, =0 {No results} one {# transaction} other {# transactions}}",
+    "noResults": "No transactions match.",
+    "noResultsHint": "Try another word or search your whole history.",
+    "searchAll": "Search all history",
+    "capped": "Showing the latest {shown} of {count}. Use the filters or download the CSV to see them all.",
+    "net": "Net",
+    "export": "Download CSV"
   },
   "categories": {
     "expense": {
@@ -271,7 +295,9 @@
     "accountInUse": "This account has activity. Archive it to hide it without losing its history.",
     "rate": "Enter the rate as a number, e.g. 24.5.",
     "interestPart": "Enter a number, e.g. 35,000 or 0.",
-    "interestTooBig": "Interest can't be more than the payment."
+    "interestTooBig": "Interest can't be more than the payment.",
+    "goalAmount": "Enter how much you want to save.",
+    "day": "Enter a day from 1 to 31. Both statement and payment days are needed."
   },
   "toast": {
     "expenseSaved": "Expense saved",
@@ -294,7 +320,9 @@
     "accountsCreated": "Accounts created",
     "accountArchived": "Account archived",
     "accountRestored": "Account visible again",
-    "accountDeleted": "Account deleted"
+    "accountDeleted": "Account deleted",
+    "budgetSaved": "Limit saved",
+    "budgetDeleted": "Limit removed"
   },
   "setup": {
     "title": "The database isn't connected yet",
@@ -373,7 +401,37 @@
     "registerYield": "Log earnings",
     "noRate": "Does this account or pocket pay interest? Add its annual rate in Edit account to see how much it earns.",
     "rateBadge": "{rate} annual",
-    "initialPocketHint": "What this pocket has today, according to your bank app."
+    "initialPocketHint": "What this pocket has today, according to your bank app.",
+    "goal": "Goal",
+    "goalAmount": "How much do you want to save? (optional)",
+    "goalDate": "By when? (optional)",
+    "goalProgress": "{percent}% of the goal",
+    "goalOf": "{saved} of {goal}",
+    "goalMissing": "{amount} to go",
+    "goalPerMonth": "Save {amount} a month to get there by {date}.",
+    "goalReached": "Goal reached: you saved {goal}.",
+    "goalLate": "The date was {date} and you still need {amount}. Change the date or keep saving.",
+    "goalNoDate": "Add a date in Edit pocket to see how much to save each month.",
+    "noGoal": "Saving for something? Add the goal in Edit pocket to see how much is left.",
+    "addMoney": "Add money",
+    "creditLimit": "Credit limit (optional)",
+    "statementDay": "Statement day",
+    "paymentDay": "Payment due day",
+    "dayHint": "From 1 to 31. 31 means the last day of the month.",
+    "card": "Your card",
+    "cardAvailable": "Available credit",
+    "cardUsed": "You used {percent}% of {limit}",
+    "cardOverLimit": "{amount} over the limit",
+    "cardToPay": "Left to pay on statement",
+    "cardDue": "Due by {date}",
+    "cardOverdue": "Was due {date}",
+    "cardUpToDate": "Statement paid",
+    "cardNew": "On the next statement",
+    "cardNextCut": "Closes on {date}",
+    "cardPay": "Pay card",
+    "cardNote": "Estimated from your transactions, not counting installments.",
+    "noCard": "Add the credit limit, statement day and payment day in Edit account to see how much to pay and when.",
+    "payOn": "Due on day {day}"
   },
   "planner": {
     "title": "Projection",
@@ -404,5 +462,42 @@
     "legendInterest": "Interest",
     "tip": "Rates change: treat this as a guide, not a promise.",
     "avgRate": "Average rate of your earning accounts: {rate} annual."
+  },
+  "csv": {
+    "toAccount": "To account",
+    "currency": "Currency",
+    "note": "Note",
+    "file": "cuadre-transactions"
+  },
+  "budgets": {
+    "title": "Budget",
+    "where": "Where does it go?",
+    "see": "See budget",
+    "set": "Set a limit",
+    "edit": "Change limit",
+    "editFor": "Change limit for {category}",
+    "setFor": "Set a limit for {category}",
+    "limit": "Monthly limit",
+    "limitHint": "Repeats every month until you change it.",
+    "save": "Save limit",
+    "remove": "Remove limit",
+    "confirmRemove": "The limit is removed. Your expenses stay the same.",
+    "left": "{amount} left",
+    "over": "{amount} over",
+    "exact": "Right at the limit",
+    "ofLimit": "{spent} of {limit}",
+    "progress": "{percent}% of the limit used",
+    "totalLeft": "Left this month",
+    "totalOver": "Over this month",
+    "totalLeftPast": "Left over",
+    "totalOverPast": "Over budget",
+    "totalOf": "You have spent {spent} of {limit} in categories with a limit.",
+    "spentTotal": "Total spent",
+    "withLimit": "With a limit",
+    "withoutLimit": "No limit",
+    "empty": "No expenses in {month} yet.",
+    "emptyHint": "Set a limit on the categories where most of your money goes, and you will know how much is left.",
+    "currentLimits": "Past months are compared with today's limits.",
+    "allSet": "Every category has a limit."
   }
 }

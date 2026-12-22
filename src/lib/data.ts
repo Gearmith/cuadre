@@ -1,7 +1,9 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
+import type { Budget } from "./budgets";
 import { DEFAULT_TZ, monthRange, todayIn } from "./dates";
+import { entryHints, type EntryHints } from "./entry-hints";
 import { DEFAULT_CURRENCY, isCurrency, type Currency } from "./money";
 import { createClient, getUser } from "./supabase/server";
 import type { Account, Debt, DebtPayment, Entry, Transaction, Transfer } from "./types";
@@ -41,7 +43,7 @@ export const getAccounts = cache(async (): Promise<Account[]> => {
   const [accRes, balRes] = await Promise.all([
     supabase
       .from("accounts")
-      .select("id, name, kind, parent_id, color, initial_balance, archived, interest_rate")
+      .select("id, name, kind, parent_id, color, initial_balance, archived, interest_rate, goal_amount, goal_date, credit_limit, statement_day, payment_day")
       .order("created_at", { ascending: true }),
     supabase.rpc("account_balances"),
   ]);
@@ -54,6 +56,8 @@ export const getAccounts = cache(async (): Promise<Account[]> => {
     ...(a as Omit<Account, "balance">),
     initial_balance: Number(a.initial_balance),
     interest_rate: a.interest_rate === null ? null : Number(a.interest_rate),
+    goal_amount: a.goal_amount === null ? null : Number(a.goal_amount),
+    credit_limit: a.credit_limit === null ? null : Number(a.credit_limit),
     balance: balances.get(a.id) ?? Number(a.initial_balance),
   }));
 });
@@ -69,31 +73,71 @@ function sortEntries(entries: Entry[]) {
   );
 }
 
-/** Gastos, ingresos y movimientos entre cuentas de un mes (opcionalmente de una cuenta). */
-export async function getMonthEntries(month: string, accountId?: string): Promise<Entry[]> {
-  const supabase = await createClient();
-  const { start, end } = monthRange(month);
-  let txQ = supabase
-    .from("transactions")
-    .select("id, type, account_id, amount, category, note, occurred_on, created_at")
-    .gte("occurred_on", start)
-    .lte("occurred_on", end);
-  let trQ = supabase
-    .from("transfers")
-    .select("id, from_account_id, to_account_id, amount, occurred_on, note, created_at")
-    .gte("occurred_on", start)
-    .lte("occurred_on", end);
-  if (accountId) {
-    txQ = txQ.eq("account_id", accountId);
-    trQ = trQ.or(`from_account_id.eq.${accountId},to_account_id.eq.${accountId}`);
+type Page = PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>;
+
+/** Supabase entrega máximo 1000 filas por consulta: pide páginas hasta terminar. */
+async function fetchAll(page: (from: number, to: number) => Page) {
+  const SIZE = 1000;
+  const rows: Record<string, unknown>[] = [];
+  for (let from = 0; ; from += SIZE) {
+    const { data, error } = await page(from, from + SIZE - 1);
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []));
+    if ((data?.length ?? 0) < SIZE) return rows;
   }
-  const [txRes, trRes] = await Promise.all([txQ, trQ]);
-  if (txRes.error) throw new Error(txRes.error.message);
-  if (trRes.error) throw new Error(trRes.error.message);
-  return sortEntries([
-    ...(txRes.data ?? []).map((r) => ({ kind: "tx" as const, ...toTx(r) })),
-    ...(trRes.data ?? []).map((r) => ({ kind: "transfer" as const, ...toTransfer(r) })),
+}
+
+const TX_COLUMNS = "id, type, account_id, amount, category, note, occurred_on, created_at";
+
+/** Gastos, ingresos y movimientos entre cuentas. Sin fechas, trae todo el historial. */
+export async function getEntries({ start, end, accountId }: { start?: string; end?: string; accountId?: string }): Promise<Entry[]> {
+  const supabase = await createClient();
+  const [txs, transfers] = await Promise.all([
+    fetchAll((from, to) => {
+      let q = supabase.from("transactions").select(TX_COLUMNS);
+      if (start) q = q.gte("occurred_on", start);
+      if (end) q = q.lte("occurred_on", end);
+      if (accountId) q = q.eq("account_id", accountId);
+      return q.order("occurred_on", { ascending: false }).order("id").range(from, to);
+    }),
+    fetchAll((from, to) => {
+      let q = supabase.from("transfers").select("id, from_account_id, to_account_id, amount, occurred_on, note, created_at");
+      if (start) q = q.gte("occurred_on", start);
+      if (end) q = q.lte("occurred_on", end);
+      if (accountId) q = q.or(`from_account_id.eq.${accountId},to_account_id.eq.${accountId}`);
+      return q.order("occurred_on", { ascending: false }).order("id").range(from, to);
+    }),
   ]);
+  return sortEntries([
+    ...txs.map((r) => ({ kind: "tx" as const, ...toTx(r) })),
+    ...transfers.map((r) => ({ kind: "transfer" as const, ...toTransfer(r) })),
+  ]);
+}
+
+/** Lo mismo, de un mes (opcionalmente de una cuenta). */
+export function getMonthEntries(month: string, accountId?: string): Promise<Entry[]> {
+  const { start, end } = monthRange(month);
+  return getEntries({ start, end, accountId });
+}
+
+/** Sugerencias para registrar rápido, según los últimos 300 gastos e ingresos. */
+export async function getEntryHints(): Promise<EntryHints> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("transactions")
+    .select(TX_COLUMNS)
+    .order("occurred_on", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(300);
+  // Son una ayuda: si fallan, el formulario funciona igual sin ellas.
+  return entryHints(error ? [] : (data ?? []).map(toTx));
+}
+
+export async function getBudgets(): Promise<Budget[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("budgets").select("category, amount");
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((b) => ({ category: b.category as string, amount: Number(b.amount) }));
 }
 
 /** ¿La cuenta (o sus bolsillos) tiene movimientos? Decide si se puede eliminar o sólo archivar. */

@@ -6,16 +6,17 @@ import { PrefsProvider } from "@/components/prefs";
 import { TimezoneSync } from "@/components/timezone-sync";
 import { ToastProvider } from "@/components/toast";
 import { AddFab, TxSheetProvider } from "@/components/tx-sheet";
-import { getAccounts, getPrefs } from "@/lib/data";
+import { getAccounts, getEntryHints, getPrefs } from "@/lib/data";
 import { getUser } from "@/lib/supabase/server";
 
 export default async function AppLayout({ children }: LayoutProps<"/[locale]">) {
   const [user, locale, prefs, cookieStore, t] = await Promise.all([getUser(), getLocale(), getPrefs(), cookies(), getTranslations("nav")]);
   if (!user) redirect({ href: "/login", locale });
-  const accounts = (await getAccounts()).map(({ id, name, kind, parent_id, color, archived }) => ({ id, name, kind, parent_id, color, archived }));
+  const [allAccounts, hints] = await Promise.all([getAccounts(), getEntryHints()]);
+  const accounts = allAccounts.map(({ id, name, kind, parent_id, color, archived }) => ({ id, name, kind, parent_id, color, archived }));
 
   return (
-    <PrefsProvider value={{ locale, currency: prefs.currency, today: prefs.today, accounts }}>
+    <PrefsProvider value={{ locale, currency: prefs.currency, today: prefs.today, accounts, hints }}>
       <ToastProvider>
         <TxSheetProvider>
           <TimezoneSync current={cookieStore.get("tz")?.value} />

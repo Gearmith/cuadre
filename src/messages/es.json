@@ -13,7 +13,8 @@
     "add": "Agregar movimiento",
     "skip": "Saltar al contenido",
     "accounts": "Cuentas",
-    "planner": "Proyección"
+    "planner": "Proyección",
+    "budgets": "Presupuesto"
   },
   "auth": {
     "tagline": "Cuadra tus cuentas desde cualquier lugar.",
@@ -124,7 +125,30 @@
     "editTransferRow": "Editar movimiento de {amount} de {from} a {to}",
     "transfers": "Entre cuentas",
     "needAccount": "Primero crea una cuenta para poder registrar movimientos.",
-    "goToAccounts": "Crear cuenta"
+    "goToAccounts": "Crear cuenta",
+    "repeats": "Repetir uno frecuente",
+    "repeat": "Repetir hoy",
+    "search": "Buscar",
+    "searchPlaceholder": "Nota, categoría, cuenta o monto",
+    "filters": "Filtros",
+    "period": "Periodo",
+    "periods": {
+      "month": "Mes elegido",
+      "3m": "Tres meses, hasta el elegido",
+      "year": "Este año",
+      "all": "Todo el historial"
+    },
+    "anyCategory": "Todas",
+    "anyAccount": "Todas",
+    "apply": "Aplicar filtros",
+    "clear": "Quitar filtros",
+    "results": "{count, plural, =0 {Sin resultados} one {# movimiento} other {# movimientos}}",
+    "noResults": "Ningún movimiento coincide.",
+    "noResultsHint": "Prueba otra palabra o busca en todo el historial.",
+    "searchAll": "Buscar en todo el historial",
+    "capped": "Se muestran los {shown} más recientes de {count}. Usa los filtros o descarga el CSV para verlos todos.",
+    "net": "Balance",
+    "export": "Descargar CSV"
   },
   "categories": {
     "expense": {
@@ -271,7 +295,9 @@
     "accountInUse": "Esta cuenta tiene movimientos. Archívala para ocultarla sin perder el historial.",
     "rate": "Escribe la tasa como número, por ejemplo 24,5.",
     "interestPart": "Escribe un número, por ejemplo 35.000 o 0.",
-    "interestTooBig": "Los intereses no pueden ser más que el abono."
+    "interestTooBig": "Los intereses no pueden ser más que el abono.",
+    "goalAmount": "Escribe cuánto quieres juntar.",
+    "day": "Escribe un día del 1 al 31. Se necesitan el corte y el pago."
   },
   "toast": {
     "expenseSaved": "Gasto guardado",
@@ -294,7 +320,9 @@
     "accountsCreated": "Cuentas creadas",
     "accountArchived": "Cuenta archivada",
     "accountRestored": "Cuenta visible otra vez",
-    "accountDeleted": "Cuenta eliminada"
+    "accountDeleted": "Cuenta eliminada",
+    "budgetSaved": "Límite guardado",
+    "budgetDeleted": "Límite eliminado"
   },
   "setup": {
     "title": "Falta conectar la base de datos",
@@ -373,7 +401,37 @@
     "registerYield": "Registrar rendimientos",
     "noRate": "¿Esta cuenta o cajita te paga intereses? Agrega su tasa E.A. en Editar cuenta y verás cuánto te da.",
     "rateBadge": "{rate} E.A.",
-    "initialPocketHint": "Lo que tiene hoy este bolsillo o cajita, según la app de tu banco."
+    "initialPocketHint": "Lo que tiene hoy este bolsillo o cajita, según la app de tu banco.",
+    "goal": "Meta",
+    "goalAmount": "¿Cuánto quieres juntar? (opcional)",
+    "goalDate": "¿Para cuándo? (opcional)",
+    "goalProgress": "{percent}% de la meta",
+    "goalOf": "{saved} de {goal}",
+    "goalMissing": "Te faltan {amount}",
+    "goalPerMonth": "Guarda {amount} al mes para llegar el {date}.",
+    "goalReached": "Meta cumplida: ya juntaste {goal}.",
+    "goalLate": "La fecha era el {date} y te faltan {amount}. Cambia la fecha o sigue guardando.",
+    "goalNoDate": "Agrega una fecha en Editar bolsillo y verás cuánto guardar al mes.",
+    "noGoal": "¿Ahorras para algo? Agrega la meta en Editar bolsillo y verás cuánto te falta.",
+    "addMoney": "Meter plata",
+    "creditLimit": "Cupo (opcional)",
+    "statementDay": "Día de corte",
+    "paymentDay": "Día límite de pago",
+    "dayHint": "Del 1 al 31. Con 31 se usa el último día del mes.",
+    "card": "Tu tarjeta",
+    "cardAvailable": "Cupo disponible",
+    "cardUsed": "Usaste {percent}% de {limit}",
+    "cardOverLimit": "Te pasaste {amount} del cupo",
+    "cardToPay": "Por pagar del corte",
+    "cardDue": "Antes del {date}",
+    "cardOverdue": "Venció el {date}",
+    "cardUpToDate": "Corte pagado",
+    "cardNew": "Para el próximo corte",
+    "cardNextCut": "Corta el {date}",
+    "cardPay": "Pagar tarjeta",
+    "cardNote": "Estimado con tus movimientos, sin contar compras a cuotas.",
+    "noCard": "Agrega el cupo y los días de corte y pago en Editar cuenta. Verás cuánto pagar y cuándo.",
+    "payOn": "Paga los {day}"
   },
   "planner": {
     "title": "Proyección",
@@ -404,5 +462,42 @@
     "legendInterest": "Intereses",
     "tip": "Las tasas cambian: tómalo como una guía, no como una promesa.",
     "avgRate": "Tasa promedio de tus cuentas que rinden: {rate} E.A."
+  },
+  "csv": {
+    "toAccount": "Entra a",
+    "currency": "Moneda",
+    "note": "Nota",
+    "file": "cuadre-movimientos"
+  },
+  "budgets": {
+    "title": "Presupuesto",
+    "where": "¿En qué se me va?",
+    "see": "Ver presupuesto",
+    "set": "Poner límite",
+    "edit": "Cambiar límite",
+    "editFor": "Cambiar límite de {category}",
+    "setFor": "Poner límite a {category}",
+    "limit": "Límite al mes",
+    "limitHint": "Se repite cada mes, hasta que lo cambies.",
+    "save": "Guardar límite",
+    "remove": "Quitar límite",
+    "confirmRemove": "Se quita el límite. Tus gastos no cambian.",
+    "left": "Te quedan {amount}",
+    "over": "Te pasaste {amount}",
+    "exact": "Llegaste justo al límite",
+    "ofLimit": "{spent} de {limit}",
+    "progress": "{percent}% del límite usado",
+    "totalLeft": "Te quedan este mes",
+    "totalOver": "Te pasaste este mes",
+    "totalLeftPast": "Te sobraron",
+    "totalOverPast": "Te pasaste",
+    "totalOf": "Llevas {spent} de {limit} en categorías con límite.",
+    "spentTotal": "Gastaste en total",
+    "withLimit": "Con límite",
+    "withoutLimit": "Sin límite",
+    "empty": "Aún no hay gastos en {month}.",
+    "emptyHint": "Ponle un límite a las categorías donde más se te va la plata y sabrás cuánto te queda.",
+    "currentLimits": "Los meses anteriores se comparan con tus límites de hoy.",
+    "allSet": "Todas las categorías tienen límite."
   }
 }

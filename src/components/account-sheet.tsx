@@ -171,6 +171,66 @@ function AccountForm({
         </Field>
       ) : null}
 
+      {isPocket ? (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <Field label={t("accounts.goalAmount")} error={err("goal_amount")}>
+            {(p) => (
+              <input
+                {...p}
+                name="goal_amount"
+                inputMode="decimal"
+                autoComplete="off"
+                defaultValue={account?.goal_amount != null ? amountToInput(account.goal_amount, locale) : ""}
+                placeholder="0"
+                className={`${inputClass} num text-xl! font-bold`}
+              />
+            )}
+          </Field>
+          <Field label={t("accounts.goalDate")} error={err("goal_date")}>
+            {(p) => <input {...p} type="date" name="goal_date" defaultValue={account?.goal_date ?? ""} className={inputClass} />}
+          </Field>
+        </div>
+      ) : null}
+
+      {kind === "credit" ? (
+        <>
+          <Field label={t("accounts.creditLimit")} error={err("credit_limit")}>
+            {(p) => (
+              <input
+                {...p}
+                name="credit_limit"
+                inputMode="decimal"
+                autoComplete="off"
+                defaultValue={account?.credit_limit != null ? amountToInput(account.credit_limit, locale) : ""}
+                placeholder="0"
+                className={`${inputClass} num text-xl! font-bold`}
+              />
+            )}
+          </Field>
+          <div>
+            <div className="grid grid-cols-2 gap-5">
+              {(["statement_day", "payment_day"] as const).map((name) => (
+                <Field key={name} label={t(name === "statement_day" ? "accounts.statementDay" : "accounts.paymentDay")} error={err(name)}>
+                  {(p) => (
+                    <input
+                      {...p}
+                      name={name}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={2}
+                      defaultValue={account?.[name] ?? ""}
+                      placeholder={name === "statement_day" ? "15" : "5"}
+                      className={`${inputClass} num text-xl! font-bold`}
+                    />
+                  )}
+                </Field>
+              ))}
+            </div>
+            <p className="mt-1.5 text-sm text-ink-soft">{t("accounts.dayHint")}</p>
+          </div>
+        </>
+      ) : null}
+
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">{t("accounts.color")}</legend>
         <div className="flex flex-wrap gap-3">

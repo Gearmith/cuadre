@@ -26,6 +26,7 @@ export async function AccountNote({
   const Icon = KIND_ICONS[account.kind];
   const hasPockets = account.kind !== "pocket" && pocketCount > 0;
   const shown = hasPockets ? available : undefined;
+  const kindLabel = account.kind === "credit" && account.payment_day !== null ? t("payOn", { day: account.payment_day }) : t(`kinds.${account.kind}`);
   const withPockets = `${t(`kinds.${account.kind}`)} · ${t("pockets", { count: pocketCount })}`;
   const amountClass = (value: number) => `num text-[1.75rem] leading-none font-bold sm:text-[2rem] ${value < 0 ? "text-note-accent" : ""}`;
   return (
@@ -55,7 +56,7 @@ export async function AccountNote({
                   <span className="hidden group-data-[pockets=true]/accts:inline">{withPockets}</span>
                 </>
               ) : (
-                <span>{hasPockets ? withPockets : t(`kinds.${account.kind}`)}</span>
+                <span>{hasPockets ? withPockets : kindLabel}</span>
               )}
             </p>
           </div>

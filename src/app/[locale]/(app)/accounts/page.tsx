@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { AccountNote } from "@/components/account-note";
 import { AccountSheetButton, StarterAccounts } from "@/components/account-sheet";
+import { GoalProgress } from "@/components/goal-progress";
 import { Link } from "@/i18n/navigation";
 import { groupAccounts } from "@/lib/accounts";
 import { formatMoney } from "@/lib/money";
@@ -40,12 +41,15 @@ export default async function AccountsPage({ searchParams }: PageProps<"/[locale
                 <ul className="divide-y divide-line rounded-panel border border-line bg-surface">
                   {pockets.map((p) => (
                     <li key={p.id}>
-                      <Link href={`/accounts/${p.id}`} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-surface-2">
-                        <span className="flex min-w-0 items-center gap-2.5">
-                          <span className={`note-${p.color} size-3 shrink-0 rounded-full bg-note-bg ring-2 ring-note-accent/60`} aria-hidden />
-                          <span className="truncate font-semibold">{p.name}</span>
+                      <Link href={`/accounts/${p.id}`} className="flex min-h-12 flex-col justify-center gap-2 px-4 py-2.5 transition-colors duration-150 hover:bg-surface-2">
+                        <span className="flex items-center justify-between gap-3">
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <span className={`note-${p.color} size-3 shrink-0 rounded-full bg-note-bg ring-2 ring-note-accent/60`} aria-hidden />
+                            <span className="truncate font-semibold">{p.name}</span>
+                          </span>
+                          <span className="num text-lg font-bold">{formatMoney(p.balance, locale, prefs.currency)}</span>
                         </span>
-                        <span className="num text-lg font-bold">{formatMoney(p.balance, locale, prefs.currency)}</span>
+                        <GoalProgress account={p} today={prefs.today} compact {...money} />
                       </Link>
                     </li>
                   ))}

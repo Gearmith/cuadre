@@ -11,7 +11,8 @@ El diseño está documentado en [`DESIGN.md`](./DESIGN.md).
 ## 1. Crear la base de datos (gratis, 5 minutos)
 
 1. Entra en <https://supabase.com>, crea una cuenta y un **New project** (plan Free). Elige la región más cercana a ti y guarda la contraseña de la base de datos.
-2. En el menú izquierdo abre **SQL Editor → New query**, pega todo el contenido de [`supabase/schema.sql`](./supabase/schema.sql) y pulsa **Run**. Después, en otra consulta nueva, haz lo mismo con [`supabase/migrations/002_accounts.sql`](./supabase/migrations/002_accounts.sql) (cuentas, bolsillos y movimientos entre cuentas). Luego [`supabase/migrations/003_interest.sql`](./supabase/migrations/003_interest.sql) (intereses de deudas y rendimientos).
+2. En el menú izquierdo abre **SQL Editor → New query**, pega todo el contenido de [`supabase/schema.sql`](./supabase/schema.sql) y pulsa **Run**. Después, en otra consulta nueva, haz lo mismo con [`supabase/migrations/002_accounts.sql`](./supabase/migrations/002_accounts.sql) (cuentas, bolsillos y movimientos entre cuentas). Luego [`supabase/migrations/003_interest.sql`](./supabase/migrations/003_interest.sql) (intereses de deudas y rendimientos) y [`supabase/migrations/004_budgets_goals_cards.sql`](./supabase/migrations/004_budgets_goals_cards.sql) (presupuestos, metas y tarjetas).
+   - **¿Ya tenías la app funcionando?** Ejecuta la migración nueva **antes** de publicar la versión nueva. Sin ella, la app no puede leer las cuentas.
    - Consejo: copia el archivo desde el editor de código o con `pbcopy < archivo.sql`, no desde un chat: algunos chats recortan texto al copiar.
 3. En **Project Settings → API Keys** copia la **Publishable key** (`sb_publishable_…`). En **Project Settings → Data API** copia la **Project URL**.
 4. En **Authentication → Sign In / Providers → Email**:
@@ -56,9 +57,10 @@ Cada vez que subas cambios a GitHub, Vercel publica la nueva versión sola.
 ```
 supabase/schema.sql          Tablas, seguridad por usuario (RLS) y función de totales
 src/proxy.ts                 Idioma en la URL + refresco de sesión + protección de rutas
-src/app/[locale]/(app)/      Resumen, Movimientos, Deudas, Ajustes
+src/app/[locale]/(app)/      Resumen, Movimientos, Cuentas, Presupuesto, Deudas, Proyección, Ajustes
 src/app/[locale]/(auth)/     Entrar, Crear cuenta, Recuperar contraseña
 src/app/auth/callback/       Destino de los enlaces de correo de Supabase
+tests/                       Pruebas de los cálculos (npm test)
 src/lib/actions/             Acciones del servidor (guardar, editar, eliminar)
 src/messages/{es,en}.json    Textos de la interfaz
 ```
