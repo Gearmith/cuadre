@@ -6,11 +6,11 @@ import { isSearching, matchEntries, periodRange, readFilters } from "@/lib/entry
 import type { Entry, Transaction } from "@/lib/types";
 
 const tx = (over: Partial<Transaction>): Transaction => ({
-  id: "1", type: "expense", account_id: "a", amount: 10, category: "food", note: null, occurred_on: "2026-12-01", created_at: "2026-12-01T10:00:00Z", ...over,
+  id: "1", type: "expense", account_id: "a", amount: 10, usd_amount: null, category: "food", note: null, occurred_on: "2026-12-01", created_at: "2026-12-01T10:00:00Z", ...over,
 });
 const asEntry = (t: Transaction): Entry => ({ kind: "tx", ...t });
 const transfer: Entry = {
-  kind: "transfer", id: "t", from_account_id: "a", to_account_id: "b", amount: 50, occurred_on: "2026-12-02", note: null, created_at: "2026-12-02T10:00:00Z",
+  kind: "transfer", id: "t", from_account_id: "a", to_account_id: "b", amount: 50, usd_amount: null, occurred_on: "2026-12-02", note: null, created_at: "2026-12-02T10:00:00Z",
 };
 const names = { account: (id: string | null) => ({ a: "Nu", b: "Nu › Viaje" })[id ?? ""] ?? "", category: (_: string, key: string) => (key === "food" ? "Comida fuera" : key) };
 
@@ -73,7 +73,7 @@ test("search: type and category filters", () => {
 });
 
 test("csv: signs, decimal comma, quoting and formula guard", () => {
-  const head = { date: "Fecha", type: "Tipo", category: "Categoría", account: "Cuenta", toAccount: "Entra a", amount: "Monto", currency: "Moneda", note: "Nota" };
+  const head = { date: "Fecha", type: "Tipo", category: "Categoría", account: "Cuenta", toAccount: "Entra a", amount: "Monto", currency: "Moneda", note: "Nota", usd: "Dólares" };
   const csv = entriesToCsv(
     [asEntry(tx({ amount: 12.5, note: 'pan; "integral"' })), asEntry(tx({ type: "income", category: "salary", note: "=1+1" })), transfer],
     { locale: "es", currency: "COP", head, types: { expense: "Gasto", income: "Ingreso", transfer: "Mover" }, names },

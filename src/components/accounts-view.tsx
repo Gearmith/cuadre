@@ -4,6 +4,7 @@ import { PiggyBank } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Link } from "@/i18n/navigation";
+import { fullBalance } from "@/lib/usd";
 import { MiniCard } from "./account-card";
 import { AccountStack, type Group } from "./account-stack";
 import { useMoney } from "./prefs";
@@ -38,7 +39,7 @@ export function AccountsView({ groups, carousel = false }: { groups: Group[]; ca
               <Link href={`/accounts/${account.id}`} className="block rounded-2xl active:brightness-90">
                 <MiniCard
                   account={account}
-                  amount={money(withPockets ? total : account.balance)}
+                  amount={money(withPockets ? total : fullBalance(account))}
                   caption={pockets.length ? t(withPockets ? "accounts.withPockets" : "accounts.available") : undefined}
                 />
               </Link>

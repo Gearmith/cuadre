@@ -25,6 +25,8 @@ function hintsFor(txs: Transaction[]): TypeHints {
     if (!note) continue;
     const key = normalizeText(note);
     if (!byNote.has(key)) byNote.set(key, { key, note, category: tx.category });
+    // Repetir usa pesos de hoy: una compra en dólares se registra con su propia tasa.
+    if (tx.usd_amount != null) continue;
     const seen = byRepeat.get(`${tx.category}|${key}`);
     if (seen) seen.count++;
     else byRepeat.set(`${tx.category}|${key}`, { count: 1, repeat: { category: tx.category, note, amount: tx.amount, accountId: tx.account_id } });

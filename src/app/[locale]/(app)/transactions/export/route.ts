@@ -33,6 +33,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       amount: t("tx.amount"),
       currency: t("csv.currency"),
       note: t("csv.note"),
+      usd: t("csv.usd"),
     },
   });
   const suffix = filters.period === "month" ? month : filters.period === "all" ? "" : `${range.start}_${range.end}`;

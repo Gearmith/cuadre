@@ -81,7 +81,8 @@
     "owedToYou": "You are owed {amount}",
     "seeAllAccounts": "See all",
     "pastMonthEven": "That month, as much came in as went out.",
-    "includePockets": "Include pockets"
+    "includePockets": "Include pockets",
+    "trmMissing": "We couldn't get today's TRM. The total leaves out your dollar debt."
   },
   "month": {
     "prev": "Previous month",
@@ -172,7 +173,17 @@
     "whereFrom": "Where does it come from?",
     "whereTo": "Where does it go?",
     "futureHint": "Days that have not arrived yet cannot be picked.",
-    "account": "Account"
+    "account": "Account",
+    "currency": "Currency",
+    "cop": "Pesos",
+    "usd": "Dollars",
+    "rate": "Pesos per dollar",
+    "trmOf": "TRM for {date}",
+    "trmOwn": "Rate used for this purchase",
+    "trmLoading": "Getting the TRM…",
+    "trmFailed": "We couldn't get the TRM. Enter it yourself.",
+    "usdValue": "That is {amount}",
+    "usdPayment": "This payment covered {amount} of the dollar debt. To change the dollars, delete it and add it again."
   },
   "categories": {
     "expense": {
@@ -325,7 +336,11 @@
     "interestPart": "Enter a number, e.g. 35,000 or 0.",
     "interestTooBig": "Interest can't be more than the payment.",
     "goalAmount": "Enter how much you want to save.",
-    "day": "Enter a day from 1 to 31. Both statement and payment days are needed."
+    "day": "Enter a day from 1 to 31. Both statement and payment days are needed.",
+    "trm": "We couldn't get the TRM. Enter how many pesos a dollar is worth.",
+    "usdInUse": "This card has activity in dollars. Delete those entries first to turn it off.",
+    "usdAccount": "This account doesn't hold dollars.",
+    "usdPayTarget": "This payment covered dollars on another card. Delete it and add it again."
   },
   "toast": {
     "expenseSaved": "Expense saved",
@@ -476,7 +491,23 @@
     "payAmount": "Pay {amount}",
     "notEnough": "Not enough, it has {amount}",
     "availableAmount": "Available {amount}",
-    "withPockets": "With pockets"
+    "withPockets": "With pockets",
+    "usdToggle": "It also has debt in US dollars",
+    "usdToggleHint": "Keeps dollars separate, like your statement does.",
+    "usdInitial": "What you owe today in dollars",
+    "usdOwed": "In dollars",
+    "copOwed": "In pesos",
+    "owedTotal": "You owe today, approximately",
+    "usdSplit": "{cop} in pesos and {usd} in dollars",
+    "trmToday": "Dollars at today's TRM: {rate}",
+    "trmMissing": "We couldn't get today's TRM. The total leaves the dollars out.",
+    "usdApprox": "About {amount}",
+    "payCop": "Pay pesos",
+    "payUsd": "Pay dollars",
+    "usdCovered": "Dollars you are paying",
+    "copPaid": "Pesos leaving your account",
+    "copPaidHint": "Worked out with today's TRM. Change it to what your bank charged.",
+    "copPaidEmpty": "Enter the pesos your bank charged."
   },
   "planner": {
     "title": "Projection",
@@ -510,7 +541,8 @@
     "toAccount": "To account",
     "currency": "Currency",
     "note": "Note",
-    "file": "cuadre-transactions"
+    "file": "cuadre-transactions",
+    "usd": "Dollars"
   },
   "budgets": {
     "title": "Budget",

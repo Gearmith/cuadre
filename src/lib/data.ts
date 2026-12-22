@@ -6,7 +6,9 @@ import { DEFAULT_TZ, monthRange, todayIn } from "./dates";
 import { entryHints, type EntryHints } from "./entry-hints";
 import { DEFAULT_CURRENCY, isCurrency, type Currency } from "./money";
 import { createClient, getUser } from "./supabase/server";
+import { getTrm } from "./trm";
 import type { Account, Debt, DebtPayment, Entry, Transaction, Transfer } from "./types";
+import { fullBalance, missingRate } from "./usd";
 
 /** Fecha de hoy según la zona horaria guardada. No espera a Supabase: sirve para pedir los datos del mes de una vez. */
 export const getToday = cache(async () => todayIn((await cookies()).get("tz")?.value || DEFAULT_TZ));
@@ -26,18 +28,22 @@ export const getPrefs = cache(async (): Promise<{ currency: Currency; timeZone: 
 const toTx = (row: Record<string, unknown>): Transaction => ({
   ...(row as Transaction),
   amount: Number(row.amount),
+  usd_amount: row.usd_amount == null ? null : Number(row.usd_amount),
 });
 
-export async function getTotals(): Promise<{ income: number; expense: number; balance: number }> {
+/** Total de todas las cuentas en pesos. `missingRate`: hay dólares, pero no se pudo consultar la tasa y no están en el total. */
+export async function getTotals(): Promise<{ balance: number; missingRate: boolean }> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .rpc("balance_totals")
-    .single<{ income: number; expense: number; initial: number }>();
+    .single<{ income: number; expense: number; initial: number; usd: number }>();
   if (error) throw new Error(error.message);
   const income = Number(data?.income ?? 0);
   const expense = Number(data?.expense ?? 0);
   const initial = Number(data?.initial ?? 0);
-  return { income, expense, balance: initial + income - expense };
+  const usd = Number(data?.usd ?? 0);
+  const total = { balance: initial + income - expense, usd_balance: usd, usd_rate: usd ? await getTrm(await getToday()) : null };
+  return { balance: fullBalance(total), missingRate: missingRate(total) };
 }
 
 /** Cuentas (incluye archivadas) con su saldo actual, deduplicado por petición. */
@@ -52,22 +58,26 @@ export const getAccounts = cache(async (): Promise<Account[]> => {
   ]);
   if (accRes.error) throw new Error(accRes.error.message);
   if (balRes.error) throw new Error(balRes.error.message);
-  const balances = new Map<string, number>(
-    ((balRes.data ?? []) as { account_id: string; balance: number }[]).map((b) => [b.account_id, Number(b.balance)]),
+  const balances = new Map(
+    ((balRes.data ?? []) as { account_id: string; balance: number; usd_balance: number | null }[]).map((b) => [b.account_id, b] as const),
   );
+  const rate = [...balances.values()].some((b) => b.usd_balance !== null) ? await getTrm(await getToday()) : null;
   return (accRes.data ?? []).map((a) => ({
-    ...(a as Omit<Account, "balance">),
+    ...(a as Omit<Account, "balance" | "usd_balance" | "usd_rate">),
     initial_balance: Number(a.initial_balance),
     interest_rate: a.interest_rate === null ? null : Number(a.interest_rate),
     goal_amount: a.goal_amount === null ? null : Number(a.goal_amount),
     credit_limit: a.credit_limit === null ? null : Number(a.credit_limit),
-    balance: balances.get(a.id) ?? Number(a.initial_balance),
+    balance: Number(balances.get(a.id)?.balance ?? a.initial_balance),
+    usd_balance: balances.get(a.id)?.usd_balance == null ? null : Number(balances.get(a.id)?.usd_balance),
+    usd_rate: rate,
   }));
 });
 
 const toTransfer = (row: Record<string, unknown>): Transfer => ({
   ...(row as Transfer),
   amount: Number(row.amount),
+  usd_amount: row.usd_amount == null ? null : Number(row.usd_amount),
 });
 
 function sortEntries(entries: Entry[]) {
@@ -90,7 +100,7 @@ async function fetchAll(page: (from: number, to: number) => Page) {
   }
 }
 
-const TX_COLUMNS = "id, type, account_id, amount, category, note, occurred_on, created_at";
+const TX_COLUMNS = "id, type, account_id, amount, usd_amount, category, note, occurred_on, created_at";
 
 /** Gastos, ingresos y movimientos entre cuentas. Sin fechas, trae todo el historial. */
 export async function getEntries({ start, end, accountId }: { start?: string; end?: string; accountId?: string }): Promise<Entry[]> {
@@ -104,7 +114,7 @@ export async function getEntries({ start, end, accountId }: { start?: string; en
       return q.order("occurred_on", { ascending: false }).order("id").range(from, to);
     }),
     fetchAll((from, to) => {
-      let q = supabase.from("transfers").select("id, from_account_id, to_account_id, amount, occurred_on, note, created_at");
+      let q = supabase.from("transfers").select("id, from_account_id, to_account_id, amount, usd_amount, occurred_on, note, created_at");
       if (start) q = q.gte("occurred_on", start);
       if (end) q = q.lte("occurred_on", end);
       if (accountId) q = q.or(`from_account_id.eq.${accountId},to_account_id.eq.${accountId}`);
@@ -241,4 +251,15 @@ export async function getMonthlyAverages(today: string, months = 3): Promise<{ i
   }
   const n = Math.max(seen.size, 1);
   return { income: income / n, expense: expense / n, months: seen.size };
+}
+
+/** ¿La tarjeta tiene compras o pagos en dólares? Si los tiene, no se puede dejar sólo en pesos. */
+export async function accountHasUsd(id: string): Promise<boolean> {
+  const supabase = await createClient();
+  const [tx, tr] = await Promise.all([
+    supabase.from("transactions").select("id").eq("account_id", id).not("usd_amount", "is", null).limit(1),
+    supabase.from("transfers").select("id").eq("to_account_id", id).not("usd_amount", "is", null).limit(1),
+  ]);
+  if (tx.error || tr.error) return true;
+  return Boolean(tx.data?.length || tr.data?.length);
 }

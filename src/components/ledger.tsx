@@ -5,6 +5,7 @@ import { categoryIcon } from "@/lib/categories";
 import { formatDay, formatDayMonth, shiftDay } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import type { Account, Entry } from "@/lib/types";
+import { formatUsd } from "@/lib/usd";
 import { Money } from "./money";
 import { EditEntryButton } from "./tx-sheet";
 
@@ -74,7 +75,7 @@ export function Ledger({ entries, accounts, locale, currency, today, headingLeve
             <ArrowLeftRight size={23} strokeWidth={1.75} className="shrink-0" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 font-medium break-words">{t("tx.transferRow", routeNames(entry.from_account_id, entry.to_account_id))}</span>
-              <span className="block truncate text-detail text-ink-soft">{[day, entry.note || t("tx.transfers")].filter(Boolean).join(" · ")}</span>
+              <span className="block truncate text-detail text-ink-soft">{[day, entry.usd_amount === null ? null : formatUsd(entry.usd_amount, locale), entry.note || t("tx.transfers")].filter(Boolean).join(" · ")}</span>
             </span>
             <Money value={signed || entry.amount} locale={locale} currency={currency} tone={signed ? "signed" : "plain"} className={signed ? "" : "text-ink-soft"} />
           </EditEntryButton>
@@ -84,7 +85,7 @@ export function Ledger({ entries, accounts, locale, currency, today, headingLeve
     const Icon = categoryIcon(entry.category);
     const categoryLabel = t(`categories.${entry.type}.${entry.category}`);
     const isIncome = entry.type === "income";
-    const sub = [day, byNote ? null : entry.note, focusAccountId ? null : name(entry.account_id)].filter(Boolean).join(" · ");
+    const sub = [day, entry.usd_amount === null ? null : formatUsd(entry.usd_amount, locale), byNote ? null : entry.note, focusAccountId ? null : name(entry.account_id)].filter(Boolean).join(" · ");
     return (
       <li key={entry.id} className="border-t border-line in-data-flat:first:border-0">
         <EditEntryButton

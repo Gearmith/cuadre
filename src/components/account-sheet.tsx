@@ -85,7 +85,8 @@ function AccountForm({
   onDone: () => void;
 }) {
   const t = useTranslations();
-  const { locale } = usePrefs();
+  const { locale, currency } = usePrefs();
+  const [hasUsd, setHasUsd] = useState(account?.usd_balance != null);
   const [kind, setKind] = useState<AccountKind>(account?.kind ?? (pocketParent ? "pocket" : "bank"));
   const [color, setColor] = useState<NoteColor>(account?.color ?? parentColor ?? "green");
   const [state, formAction] = useActionState(saveAccount, {});
@@ -187,6 +188,44 @@ function AccountForm({
           <Field label={t("accounts.goalDate")} error={err("goal_date")}>
             {(p) => <input {...p} type="date" name="goal_date" defaultValue={account?.goal_date ?? ""} className={inputClass} />}
           </Field>
+        </div>
+      ) : null}
+
+      {/* La TRM es pesos por dólar: con otra moneda principal no aplica. */}
+      {kind === "credit" && (currency === "COP" || hasUsd) ? (
+        <div className="flex flex-col gap-4 rounded-cell bg-cell p-4">
+          {hasUsd ? <input type="hidden" name="has_usd" value="on" /> : null}
+          <button type="button" role="switch" aria-checked={hasUsd} onClick={() => setHasUsd((v) => !v)} className="flex min-h-11 cursor-pointer items-center gap-3 text-left">
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{t("accounts.usdToggle")}</span>
+              <span className="block text-detail text-ink-soft">{t("accounts.usdToggleHint")}</span>
+            </span>
+            <span className={`flex h-8 w-[52px] shrink-0 items-center rounded-full p-[3px] transition-colors duration-150 ${hasUsd ? "bg-primary" : "bg-rail"}`} aria-hidden>
+              <span className={`size-[26px] rounded-full bg-white shadow-knob transition-transform duration-150 ${hasUsd ? "translate-x-5" : ""}`} />
+            </span>
+          </button>
+          {hasUsd ? (
+            <Field label={t("accounts.usdInitial")} error={err("usd_balance")}>
+              {(p) => (
+                <div className="relative">
+                  <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-ink-soft" aria-hidden>
+                    US$
+                  </span>
+                  <input
+                    {...p}
+                    name="usd_balance"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    defaultValue={account?.usd_balance != null ? amountToInput(Math.abs(account.usd_balance), locale) : ""}
+                    placeholder="0"
+                    className={`${inputClass} num pl-13 font-semibold`}
+                  />
+                </div>
+              )}
+            </Field>
+          ) : err("usd_balance") ? (
+            <FormAlert tone="error">{err("usd_balance")}</FormAlert>
+          ) : null}
         </div>
       ) : null}
 

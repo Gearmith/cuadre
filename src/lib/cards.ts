@@ -1,4 +1,5 @@
 import { monthOf, monthRange, shiftMonth } from "./dates";
+import type { Entry } from "./types";
 
 /** Día del mes; si el mes es más corto, su último día. */
 function dayIn(month: string, day: number) {
@@ -42,4 +43,16 @@ export function cardStatement(balance: number, sinceCut: { delta: number }[]): C
   }
   const atCut = Math.max(0, paid - newCharges - balance);
   return { atCut, toPay: Math.max(0, atCut - paid), newCharges };
+}
+
+/** Efecto de los movimientos sobre la deuda de la tarjeta en una moneda. Cada uno cuenta en una sola. */
+export function cardDeltas(entries: Entry[], cardId: string, currency: "cop" | "usd"): { delta: number }[] {
+  return entries.flatMap((e) => {
+    const enters = e.kind === "tx" ? e.type === "income" : e.to_account_id === cardId;
+    // Lo que sale de la tarjeta hacia otra cuenta (un avance) siempre es en pesos.
+    const usd = e.kind === "tx" || enters ? e.usd_amount : null;
+    if ((usd !== null) !== (currency === "usd")) return [];
+    const amount = usd ?? e.amount;
+    return [{ delta: enters ? amount : -amount }];
+  });
 }

@@ -9,11 +9,11 @@ import { usePrefs } from "./prefs";
 type AmountProps = { value: string; onChange: (value: string) => void };
 
 /** Teclado propio: evita abrir el del celular y deja todo a la vista. */
-export function Keypad({ value, onChange }: AmountProps) {
+export function Keypad({ value, onChange, usd = false }: AmountProps & { usd?: boolean }) {
   const t = useTranslations("tx");
   const { locale, currency } = usePrefs();
   const dec = decimalSeparator(locale);
-  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", usesCents(currency) ? dec : "000", "0", "del"];
+  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", usd || usesCents(currency) ? dec : "000", "0", "del"];
   return (
     <div role="group" aria-label={t("keypad")} className="num grid shrink-0 grid-cols-3">
       {keys.map((key) => (
@@ -32,10 +32,11 @@ export function Keypad({ value, onChange }: AmountProps) {
 }
 
 /** Monto grande. Es un campo real (se puede escribir y pegar), pero no abre el teclado del celular. */
-export function BigAmount({ value, onChange, error, label }: AmountProps & { error?: string; label: string }) {
+export function BigAmount({ value, onChange, error, label, usd = false }: AmountProps & { error?: string; label: string; usd?: boolean }) {
   const { locale, currency } = usePrefs();
-  const symbol = currencySymbol(locale, currency);
-  const size = value.length > 11 ? "text-title" : value.length > 8 ? "text-display" : "text-amount";
+  const symbol = usd ? "US$" : currencySymbol(locale, currency);
+  const length = value.length + (usd ? 2 : 0);
+  const size = length > 11 ? "text-title" : length > 8 ? "text-display" : "text-amount";
   return (
     <div className="text-center">
       <input
