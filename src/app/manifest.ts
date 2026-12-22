@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Tus gastos, ingresos, cuentas y deudas, desde cualquier lugar.",
     start_url: "/",
     display: "standalone",
-    background_color: "#0a2622",
-    theme_color: "#0f3d36",
+    background_color: "#07452f",
+    theme_color: "#0b6b4f",
     lang: "es",
     shortcuts: [
       {

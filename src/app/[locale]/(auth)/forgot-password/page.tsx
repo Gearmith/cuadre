@@ -17,7 +17,7 @@ export default async function ForgotPage() {
       title={t("forgotTitle")}
       lead={t("forgotLead")}
       footer={
-        <Link href="/login" className="font-semibold text-gold hover:underline">
+        <Link href="/login" className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline">
           {t("backToLogin")}
         </Link>
       }

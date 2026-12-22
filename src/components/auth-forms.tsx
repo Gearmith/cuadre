@@ -30,13 +30,13 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
       <Field label={t("auth.password")} error={err("password")}>
         {(p) => <PasswordInput {...p} name="password" autoComplete="current-password" />}
       </Field>
-      <div className="-mt-2 flex justify-end">
-        <Link href="/forgot-password" className="rounded-field py-1 text-sm font-semibold text-gold hover:underline">
+      <div className="-my-3 flex justify-end">
+        <Link href="/forgot-password" className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline">
           {t("auth.forgot")}
         </Link>
       </div>
       {state.error ? <FormAlert tone="error">{t(state.error)}</FormAlert> : null}
-      <SubmitButton pendingLabel={t("auth.signingIn")} className="w-full">
+      <SubmitButton pendingLabel={t("auth.signingIn")} className="min-h-[52px] w-full">
         {t("auth.signIn")}
       </SubmitButton>
     </form>
@@ -75,7 +75,7 @@ export function SignupForm() {
         )}
       </Field>
       {state.error ? <FormAlert tone="error">{t(state.error)}</FormAlert> : null}
-      <SubmitButton pendingLabel={t("auth.signingUp")} className="w-full">
+      <SubmitButton pendingLabel={t("auth.signingUp")} className="min-h-[52px] w-full">
         {t("auth.signUp")}
       </SubmitButton>
     </form>
@@ -99,7 +99,7 @@ export function ForgotForm() {
         {(p) => <input {...p} type="email" name="email" autoComplete="email" inputMode="email" spellCheck={false} autoCapitalize="none" className={inputClass} />}
       </Field>
       {state.error ? <FormAlert tone="error">{t(state.error)}</FormAlert> : null}
-      <SubmitButton pendingLabel={t("auth.sending")} className="w-full">
+      <SubmitButton pendingLabel={t("auth.sending")} className="min-h-[52px] w-full">
         {t("auth.sendLink")}
       </SubmitButton>
     </form>
@@ -120,7 +120,7 @@ export function ResetForm() {
         {(p) => <PasswordInput {...p} name="password" autoComplete="new-password" minLength={8} autoFocus />}
       </Field>
       {state.error ? <FormAlert tone="error">{t(state.error)}</FormAlert> : null}
-      <SubmitButton pendingLabel={t("auth.saving")} className="w-full">
+      <SubmitButton pendingLabel={t("auth.saving")} className="min-h-[52px] w-full">
         {t("auth.savePassword")}
       </SubmitButton>
     </form>

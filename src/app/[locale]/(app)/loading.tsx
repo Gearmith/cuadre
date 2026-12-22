@@ -1,23 +1,26 @@
+import { Page } from "@/components/page";
+
 export default function Loading() {
-  const bar = "animate-pulse rounded-field bg-surface-2";
+  const bar = "animate-pulse rounded-field bg-cell motion-reduce:animate-none";
   return (
-    <div aria-busy="true" className="flex flex-col gap-8">
-      <div className={`${bar} h-9 w-44`} />
-      <div className="h-56 animate-pulse rounded-note bg-surface-2 md:h-64" />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <Page
+      head={
+        <div aria-busy="true" className="flex flex-col gap-4">
+          <div className={`${bar} h-9 w-44`} />
+          <div className={`${bar} h-14 w-64 max-w-full`} />
+        </div>
+      }
+    >
+      <div className={`${bar} h-28 rounded-cell`} />
+      <div>
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-36 animate-pulse rounded-note bg-surface-2" />
-        ))}
-      </div>
-      <div className="overflow-hidden rounded-panel border border-line bg-surface">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-0">
-            <div className={`${bar} size-10 rounded-full`} />
+          <div key={i} className="flex min-h-[62px] items-center gap-3 border-t border-line first:border-0">
+            <div className={`${bar} size-6 rounded-lg`} />
             <div className={`${bar} h-4 flex-1`} />
-            <div className={`${bar} h-5 w-24`} />
+            <div className={`${bar} h-4 w-24`} />
           </div>
         ))}
       </div>
-    </div>
+    </Page>
   );
 }

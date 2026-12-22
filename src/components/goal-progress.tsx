@@ -15,14 +15,14 @@ export async function GoalProgress({ account, locale, currency, today, compact =
   const fmt = (v: number) => formatMoney(v, locale, currency);
   const date = account.goal_date ? formatShortDate(account.goal_date, locale) : "";
   const progress = t("goalProgress", { percent: plan.percent });
-  const bar = <ProgressBar percent={plan.percent} label={progress} tone={plan.status === "reached" ? "good" : plan.status === "late" ? "warn" : "plain"} />;
+  const bar = <ProgressBar percent={plan.percent} label={progress} tone={plan.status === "late" ? "warn" : "plain"} thick={!compact} />;
   const of = t("goalOf", { saved: fmt(account.balance), goal: fmt(account.goal_amount) });
 
   if (compact) {
     return (
       <span className="block">
         {bar}
-        <span className="mt-1 flex flex-wrap justify-between gap-x-3 text-sm text-ink-soft">
+        <span className="num mt-1 flex flex-wrap justify-between gap-x-3 text-detail text-ink-soft">
           <span>{progress}</span>
           <span>{of}</span>
         </span>
@@ -40,13 +40,13 @@ export async function GoalProgress({ account, locale, currency, today, compact =
           : t("goalNoDate");
 
   return (
-    <div className="rounded-panel border border-line bg-surface px-5 py-4">
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4">
-        <p className="num text-xl font-bold">{plan.status === "reached" ? progress : t("goalMissing", { amount: fmt(plan.missing) })}</p>
-        <p className="text-sm text-ink-soft">{of}</p>
+    <div className="rounded-cell bg-cell p-4">
+      <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-4">
+        <p className="num font-semibold">{plan.status === "reached" ? progress : t("goalMissing", { amount: fmt(plan.missing) })}</p>
+        <p className="num text-detail text-ink-soft">{of}</p>
       </div>
       {bar}
-      <p className={`mt-3 ${plan.status === "late" ? "text-warn" : plan.status === "reached" ? "text-income" : ""}`}>{message}</p>
+      <p className={`mt-3 text-support ${plan.status === "late" ? "font-semibold text-warn" : plan.status === "reached" ? "font-semibold text-income" : ""}`}>{message}</p>
     </div>
   );
 }

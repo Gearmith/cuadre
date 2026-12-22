@@ -21,10 +21,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 md:bottom-8"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(92px+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 md:bottom-8"
       >
         {message ? (
-          <p className="flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-bg shadow-float">
+          <p className="flex min-h-[46px] items-center gap-2.5 rounded-full bg-ink px-[18px] text-support font-semibold text-bg shadow-[0_6px_20px_rgb(0_0_0/.12)]">
             <CircleCheck size={18} strokeWidth={1.75} aria-hidden />
             {message}
           </p>

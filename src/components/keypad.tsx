@@ -1,0 +1,64 @@
+"use client";
+
+import { CircleAlert, Delete } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { pressKey, typedAmount } from "@/lib/amount-input";
+import { currencySymbol, decimalSeparator, usesCents } from "@/lib/money";
+import { usePrefs } from "./prefs";
+
+type AmountProps = { value: string; onChange: (value: string) => void };
+
+/** Teclado propio: evita abrir el del celular y deja todo a la vista. */
+export function Keypad({ value, onChange }: AmountProps) {
+  const t = useTranslations("tx");
+  const { locale, currency } = usePrefs();
+  const dec = decimalSeparator(locale);
+  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", usesCents(currency) ? dec : "000", "0", "del"];
+  return (
+    <div role="group" aria-label={t("keypad")} className="num grid shrink-0 grid-cols-3">
+      {keys.map((key) => (
+        <button
+          key={key}
+          type="button"
+          aria-label={key === "del" ? t("backspace") : key === dec ? t("decimal") : undefined}
+          onClick={() => onChange(pressKey(value, key, locale))}
+          className="flex h-[50px] cursor-pointer items-center justify-center rounded-[26px] text-[1.625rem] hover:bg-cell active:bg-cell-hover [@media(max-height:700px)]:h-11"
+        >
+          {key === "del" ? <Delete size={26} strokeWidth={1.75} aria-hidden /> : key}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Monto grande. Es un campo real (se puede escribir y pegar), pero no abre el teclado del celular. */
+export function BigAmount({ value, onChange, error, label }: AmountProps & { error?: string; label: string }) {
+  const { locale, currency } = usePrefs();
+  const symbol = currencySymbol(locale, currency);
+  const size = value.length > 11 ? "text-title" : value.length > 8 ? "text-display" : "text-amount";
+  return (
+    <div className="text-center">
+      <input
+        name="amount"
+        inputMode="none"
+        autoComplete="off"
+        data-autofocus
+        aria-label={label}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? "amount-err" : undefined}
+        value={value ? symbol + value : ""}
+        placeholder={`${symbol}0`}
+        onChange={(e) => onChange(typedAmount(e.target.value, locale))}
+        className={`figure w-full rounded-field bg-transparent text-center font-semibold! caret-primary outline-none! placeholder:text-ink-soft ${size} ${
+          error ? "text-danger placeholder:text-danger" : ""
+        }`}
+      />
+      {error ? (
+        <p id="amount-err" role="alert" className="mt-1.5 flex items-center justify-center gap-1.5 text-support font-semibold text-danger">
+          <CircleAlert size={18} className="shrink-0" aria-hidden />
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}

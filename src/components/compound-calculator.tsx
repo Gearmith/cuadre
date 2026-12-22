@@ -3,157 +3,106 @@
 import { RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { typedAmount } from "@/lib/amount-input";
 import { compoundGrowth } from "@/lib/finance";
-import { amountToInput, formatMoney, parseAmount } from "@/lib/money";
-import { Banknote, NoteLabel } from "./banknote";
+import { amountToInput, currencySymbol, formatMoney, parseAmount } from "@/lib/money";
+import { SliderField } from "./slider-field";
 import { buttonStyles, inputClass } from "./styles";
 
 type Defaults = { initial: number; monthly: number; rate: number; years: number };
+const MAX_YEARS = 40;
 
-function pctToInput(v: number, locale: string) {
-  return String(Math.round(v * 100) / 100).replace(".", locale === "es" ? "," : ".");
+/** Tope del riel: tres veces lo que se ahorra hoy, en una cifra redonda. */
+function railMax(monthly: number) {
+  const target = Math.max(monthly * 3, 100);
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  return Math.ceil(target / magnitude) * magnitude;
 }
 
-/** Calculadora de interés compuesto con gráfica año por año. */
+/** Interés compuesto: cuánto habría y qué parte serían intereses. */
 export function CompoundCalculator({ defaults, locale, currency }: { defaults: Defaults; locale: string; currency: string }) {
   const t = useTranslations("planner");
   const money = (v: number) => formatMoney(v, locale, currency);
-  const [initial, setInitial] = useState(amountToInput(Math.round(defaults.initial), locale));
-  const [monthly, setMonthly] = useState(amountToInput(Math.round(defaults.monthly), locale));
-  const [rate, setRate] = useState(pctToInput(defaults.rate, locale));
-  const [years, setYears] = useState(defaults.years);
+  const symbol = currencySymbol(locale, currency);
+  const amountText = (v: number) => (v > 0 ? amountToInput(Math.round(v), locale) : "");
+  const rateText = String(Math.round(defaults.rate * 100) / 100).replace(".", locale === "es" ? "," : ".");
+  const [initial, setInitial] = useState(amountText(defaults.initial));
+  const [monthly, setMonthly] = useState(amountText(defaults.monthly));
+  const [rate, setRate] = useState(rateText);
+  const [years, setYears] = useState(String(defaults.years));
 
   const reset = () => {
-    setInitial(amountToInput(Math.round(defaults.initial), locale));
-    setMonthly(amountToInput(Math.round(defaults.monthly), locale));
-    setRate(pctToInput(defaults.rate, locale));
-    setYears(defaults.years);
+    setInitial(amountText(defaults.initial));
+    setMonthly(amountText(defaults.monthly));
+    setRate(rateText);
+    setYears(String(defaults.years));
   };
 
-  const p = initial.trim() === "" || /^0+$/.test(initial.trim()) ? 0 : (parseAmount(initial, locale) ?? 0);
-  const c = monthly.trim() === "" || /^0+$/.test(monthly.trim()) ? 0 : (parseAmount(monthly, locale) ?? 0);
+  const p = parseAmount(initial, locale) ?? 0;
+  const c = parseAmount(monthly, locale) ?? 0;
   const r = Math.min(Math.max(Number(rate.replace(",", ".")) || 0, 0), 100);
-  const rows = compoundGrowth(p, c, r, years);
-  const last = rows.at(-1) ?? { year: years, contributed: p, interest: 0, total: p };
-  const max = Math.max(...rows.map((row) => row.total), 1);
-
-  const field = (id: string, label: string, value: string, set: (v: string) => void, suffix?: string) => (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-semibold">
-        {label}
-      </label>
-      <div className="relative">
-        <input
-          id={id}
-          inputMode="decimal"
-          autoComplete="off"
-          value={value}
-          onChange={(e) => set(e.target.value)}
-          className={`${inputClass} num text-xl! font-bold ${suffix ? "pr-9" : ""}`}
-        />
-        {suffix ? (
-          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-ink-soft" aria-hidden>
-            {suffix}
-          </span>
-        ) : null}
-      </div>
-    </div>
-  );
+  const n = Math.min(Math.max(Math.round(Number(years)) || 1, 1), MAX_YEARS);
+  const rows = [{ year: 0, contributed: p, interest: 0, total: p }, ...compoundGrowth(p, c, r, n)];
+  const last = rows[rows.length - 1];
+  const max = Math.max(last.total, 1);
+  const top = (pick: (row: (typeof rows)[number]) => number) => rows.map((row) => `${((row.year / n) * 100).toFixed(2)} ${(100 - (pick(row) / max) * 100).toFixed(2)}`).join("L");
+  const total = money(last.total);
+  const monthlyMax = railMax(defaults.monthly);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-5">
-      <div className="order-2 flex flex-col gap-4 self-start rounded-panel border border-line bg-surface p-5 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-        {field("calc-initial", t("initial"), initial, setInitial)}
-        {field("calc-monthly", t("monthlyContribution"), monthly, setMonthly)}
-        {field("calc-rate", t("rate"), rate, setRate, "%")}
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="calc-years" className="flex items-baseline justify-between text-sm font-semibold">
-            {t("years")}
-            <span className="num text-xl font-bold">{years}</span>
-          </label>
-          <input
-            id="calc-years"
-            type="range"
-            min={1}
-            max={40}
-            value={years}
-            onChange={(e) => setYears(Number(e.target.value))}
-            className="h-11 w-full cursor-pointer accent-[var(--primary)]"
-          />
-        </div>
-        <button type="button" onClick={reset} className={`${buttonStyles.quiet} -ml-2 w-fit`}>
-          <RotateCcw size={16} strokeWidth={1.75} aria-hidden />
-          {t("useMine")}
-        </button>
-      </div>
-
-      <div className="order-1 lg:col-start-2 lg:row-start-1">
-        <Banknote color="green">
-          <div className="px-5 pt-5 pb-4 md:px-7 md:pt-6">
-            <NoteLabel>{t("result", { count: years })}</NoteLabel>
-            <p className="num mt-2 text-[2.75rem] leading-[0.95] font-extrabold md:text-[3.75rem]" aria-live="polite">
-              {money(last.total)}
-            </p>
-          </div>
-          <dl className="grid grid-cols-2 gap-px border-t border-note-accent/30 bg-note-accent/30">
-            <div className="bg-note-bg px-5 py-3 md:px-7">
-              <dt className="text-sm opacity-80">{t("contributed")}</dt>
-              <dd className="num mt-0.5 text-xl font-bold">{money(last.contributed)}</dd>
-            </div>
-            <div className="bg-note-bg px-5 py-3 md:px-7">
-              <dt className="text-sm opacity-80">{t("earned")}</dt>
-              <dd className="num mt-0.5 text-xl font-bold text-note-accent">+{money(last.interest)}</dd>
-            </div>
-          </dl>
-        </Banknote>
-      </div>
-
-      <div className="order-3 flex flex-col gap-4 lg:col-start-2 lg:row-start-2">
-        <figure className="rounded-panel border border-line bg-surface p-4">
-          <figcaption className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
-            <span className="sr-only">{t("chartLabel")}</span>
-            <span className="flex items-center gap-1.5" aria-hidden>
-              <span className="size-3 rounded-[3px] bg-ink-soft/45" />
-              {t("legendContributed")}
+    <div className="grid gap-7 lg:grid-cols-2 lg:gap-10">
+      <div>
+        <h2 className="text-ink-soft">{t("result", { count: n })}</h2>
+        <p className={`figure ${total.length > 13 ? "text-title font-semibold!" : "text-display"}`} aria-live="polite">
+          {total}
+        </p>
+        <p className="mt-1.5">{t("earnedNote", { amount: money(last.interest) })}</p>
+        <figure className="mt-4">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={t("chartLabel")} className="h-44 w-full lg:h-60">
+            <path d={`M${top((row) => row.total)}L100 100L0 100Z`} fill="var(--primary)" />
+            <path d={`M${top((row) => row.contributed)}L100 100L0 100Z`} fill="var(--rail)" />
+          </svg>
+          <figcaption className="mt-2.5 flex flex-wrap gap-x-[18px] gap-y-1 text-detail">
+            <span className="flex items-center gap-[7px]">
+              <span className="size-3 rounded-[3px] bg-rail" aria-hidden />
+              {t("contributed")}: <span className="num font-semibold">{money(last.contributed)}</span>
             </span>
-            <span className="flex items-center gap-1.5" aria-hidden>
-              <span className="size-3 rounded-[3px] bg-income" />
-              {t("legendInterest")}
+            <span className="flex items-center gap-[7px]">
+              <span className="size-3 rounded-[3px] bg-primary" aria-hidden />
+              {t("legendInterest")}: <span className="num font-semibold">{money(last.interest)}</span>
             </span>
           </figcaption>
-          <div className="flex h-44 items-end gap-[3px]" aria-hidden>
-            {rows.map((row) => (
-              <div key={row.year} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${t("yearShort", { year: row.year })}: ${money(row.total)}`}>
-                <div className="rounded-t-[3px] bg-income" style={{ height: `${(Math.max(row.interest, 0) / max) * 100}%` }} />
-                <div className="bg-ink-soft/45" style={{ height: `${(row.contributed / max) * 100}%` }} />
-              </div>
-            ))}
-          </div>
-          <div className="num mt-2 flex justify-between text-xs text-ink-soft" aria-hidden>
-            <span>{t("yearShort", { year: 1 })}</span>
-            <span>{t("yearShort", { year: years })}</span>
-          </div>
-          <table className="sr-only">
-            <caption>{t("chartLabel")}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t("years")}</th>
-                <th scope="col">{t("legendContributed")}</th>
-                <th scope="col">{t("legendInterest")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.year}>
-                  <th scope="row">{row.year}</th>
-                  <td>{money(row.contributed)}</td>
-                  <td>{money(row.interest)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </figure>
-        <p className="text-sm text-ink-soft">{t("tip")}</p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <SliderField id="calc-years" label={t("years")} min={1} max={MAX_YEARS} step={1} value={n} text={years} onSlide={(v) => setYears(String(v))} onType={(v) => setYears(v.replace(/\D/g, "").slice(0, 2))} onLeave={() => setYears(String(n))} />
+        <SliderField
+          id="calc-monthly"
+          label={t("monthlyContribution")}
+          min={0}
+          max={monthlyMax}
+          step={monthlyMax / 100}
+          value={c}
+          text={symbol + (monthly || "0")}
+          onSlide={(v) => setMonthly(amountText(v))}
+          onType={(v) => setMonthly(typedAmount(v, locale))}
+        />
+        {[
+          { id: "calc-initial", label: t("initial"), value: symbol + (initial || "0"), set: (v: string) => setInitial(typedAmount(v, locale)) },
+          { id: "calc-rate", label: t("rate"), value: rate, set: (v: string) => setRate(v.replace(/[^\d.,]/g, "").slice(0, 6)) },
+        ].map((f) => (
+          <div key={f.id} className="flex min-h-[58px] items-center justify-between gap-3 border-t border-line py-2">
+            <label htmlFor={f.id} className="font-semibold">
+              {f.label}
+            </label>
+            <input id={f.id} inputMode="decimal" autoComplete="off" value={f.value} onChange={(e) => f.set(e.target.value)} className={`${inputClass} num w-[9.5rem]! shrink-0 text-right font-semibold`} />
+          </div>
+        ))}
+        <p className="text-detail text-ink-soft">{t("tip")}</p>
+        <button type="button" onClick={reset} className={`${buttonStyles.secondary} mt-1 w-fit`}>
+          <RotateCcw size={18} aria-hidden />
+          {t("useMine")}
+        </button>
       </div>
     </div>
   );

@@ -1,16 +1,8 @@
-import { Banknote, CreditCard, Landmark, PiggyBank, type LucideIcon } from "lucide-react";
 import type { EntryNames } from "./entry-search";
 import type { Account, AccountKind, NoteColor } from "./types";
 
 export const ACCOUNT_KINDS: AccountKind[] = ["bank", "cash", "credit", "pocket"];
 export const NOTE_COLORS: NoteColor[] = ["green", "blue", "purple", "red", "gold", "slate"];
-
-export const KIND_ICONS: Record<AccountKind, LucideIcon> = {
-  bank: Landmark,
-  cash: Banknote,
-  credit: CreditCard,
-  pocket: PiggyBank,
-};
 
 export function isKind(v: unknown): v is AccountKind {
   return typeof v === "string" && (ACCOUNT_KINDS as string[]).includes(v);

@@ -1,12 +1,16 @@
+import { ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import { AccountNote } from "@/components/account-note";
+import { AccountSwatch } from "@/components/account-picker";
 import { AccountSheetButton, StarterAccounts } from "@/components/account-sheet";
+import { AccountStack } from "@/components/account-stack";
 import { GoalProgress } from "@/components/goal-progress";
+import { Page, PageTitle, SectionTitle } from "@/components/page";
+import { FormAlert } from "@/components/ui";
 import { Link } from "@/i18n/navigation";
 import { groupAccounts } from "@/lib/accounts";
-import { formatMoney } from "@/lib/money";
 import { getAccounts, getPrefs } from "@/lib/data";
+import { formatMoney } from "@/lib/money";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("accounts");
@@ -16,54 +20,49 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AccountsPage({ searchParams }: PageProps<"/[locale]/accounts">) {
   const [{ deleted }, locale, prefs, t, accounts] = await Promise.all([searchParams, getLocale(), getPrefs(), getTranslations(), getAccounts()]);
   const active = groupAccounts(accounts.filter((a) => !a.archived));
+  const pockets = active.flatMap(({ account, pockets }) => pockets.map((pocket) => ({ pocket, parent: account.name })));
   const archived = accounts.filter((a) => a.archived && !a.parent_id);
   const money = { locale, currency: prefs.currency };
+  const fmt = (v: number) => formatMoney(v, locale, prefs.currency);
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-bold md:text-4xl">{t("accounts.title")}</h1>
-        {active.length ? <AccountSheetButton variant="new" /> : null}
-      </header>
-
-      {deleted ? (
-        <p role="status" className="rounded-field bg-surface-2 px-3 py-2.5 text-sm">
-          {t("toast.accountDeleted")}
-        </p>
-      ) : null}
+    <Page head={<PageTitle title={t("accounts.title")}>{active.length ? <AccountSheetButton variant="new" /> : null}</PageTitle>}>
+      {deleted ? <FormAlert tone="success">{t("toast.accountDeleted")}</FormAlert> : null}
 
       {active.length ? (
-        <ul className="grid gap-5 md:grid-cols-2">
-          {active.map(({ account, pockets, total }) => (
-            <li key={account.id} className="flex flex-col gap-2">
-              <AccountNote account={account} total={total} pocketCount={pockets.length} {...money} />
-              {pockets.length ? (
-                <ul className="divide-y divide-line rounded-panel border border-line bg-surface">
-                  {pockets.map((p) => (
-                    <li key={p.id}>
-                      <Link href={`/accounts/${p.id}`} className="flex min-h-12 flex-col justify-center gap-2 px-4 py-2.5 transition-colors duration-150 hover:bg-surface-2">
-                        <span className="flex items-center justify-between gap-3">
-                          <span className="flex min-w-0 items-center gap-2.5">
-                            <span className={`note-${p.color} size-3 shrink-0 rounded-full bg-note-bg ring-2 ring-note-accent/60`} aria-hidden />
-                            <span className="truncate font-semibold">{p.name}</span>
-                          </span>
-                          <span className="num text-lg font-bold">{formatMoney(p.balance, locale, prefs.currency)}</span>
+        <div className="grid gap-7 lg:grid-cols-2 lg:gap-10">
+          <section aria-label={t("accounts.title")} className="min-w-0">
+            <AccountStack groups={active} />
+          </section>
+          {pockets.length ? (
+            <section aria-labelledby="pockets" className="min-w-0">
+              <SectionTitle id="pockets">{t("accounts.pocketsOf")}</SectionTitle>
+              <ul>
+                {pockets.map(({ pocket, parent }) => (
+                  <li key={pocket.id} className="border-t border-line first:border-0">
+                    <Link href={`/accounts/${pocket.id}`} className="flex min-h-[62px] flex-col justify-center gap-2 rounded-lg py-3 transition-colors duration-150 hover:bg-cell">
+                      <span className="flex items-center gap-3">
+                        <AccountSwatch account={pocket} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{pocket.name}</span>
+                          <span className="block truncate text-detail text-ink-soft">{t("accounts.pocketIn", { account: parent })}</span>
                         </span>
-                        <GoalProgress account={p} today={prefs.today} compact {...money} />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+                        <span className="num">{fmt(pocket.balance)}</span>
+                      </span>
+                      <GoalProgress account={pocket} today={prefs.today} compact {...money} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
       ) : (
-        <div className="rounded-panel border-2 border-dashed border-line bg-surface p-5">
-          <p className="font-display text-lg font-bold">{t("accounts.emptyTitle")}</p>
+        <div className="rounded-cell bg-cell p-5">
+          <p className="font-semibold">{t("accounts.emptyTitle")}</p>
           <p className="mt-1 mb-4 text-ink-soft">{t("accounts.emptyBody")}</p>
           <StarterAccounts />
-          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4 text-sm text-ink-soft">
+          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4 text-support text-ink-soft">
             {t("accounts.orCustom")}
             <AccountSheetButton variant="new" />
           </div>
@@ -71,22 +70,23 @@ export default async function AccountsPage({ searchParams }: PageProps<"/[locale
       )}
 
       {archived.length ? (
-        <details className="rounded-panel border border-line bg-surface">
-          <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold text-ink-soft hover:text-ink">
+        <details className="group rounded-cell bg-cell px-4">
+          <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between font-semibold [&::-webkit-details-marker]:hidden">
             {t("accounts.archivedSection", { count: archived.length })}
+            <ChevronRight size={20} className="transition-transform duration-150 group-open:rotate-90" aria-hidden />
           </summary>
-          <ul className="divide-y divide-line border-t border-line">
+          <ul>
             {archived.map((a) => (
-              <li key={a.id}>
-                <Link href={`/accounts/${a.id}`} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 hover:bg-surface-2">
-                  <span className="truncate font-semibold">{a.name}</span>
-                  <span className="num text-lg font-bold text-ink-soft">{formatMoney(a.balance, locale, prefs.currency)}</span>
+              <li key={a.id} className="border-t border-line">
+                <Link href={`/accounts/${a.id}`} className="flex min-h-14 items-center justify-between gap-3">
+                  <span className="truncate">{a.name}</span>
+                  <span className="num text-ink-soft">{fmt(a.balance)}</span>
                 </Link>
               </li>
             ))}
           </ul>
         </details>
       ) : null}
-    </div>
+    </Page>
   );
 }

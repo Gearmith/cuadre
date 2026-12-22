@@ -1,23 +1,26 @@
-import { ArrowLeftRight, ChevronRight, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, ChartPie, ChevronRight, HandCoins, TrendingUp, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import { AccountNote } from "@/components/account-note";
-import { AccountsView } from "@/components/accounts-view";
+import { MiniCard } from "@/components/account-card";
 import { AccountSheetButton, StarterAccounts } from "@/components/account-sheet";
-import { Banknote, NoteLabel } from "@/components/banknote";
+import { AccountStack } from "@/components/account-stack";
+import { BalanceHero } from "@/components/balance-hero";
 import { BudgetRow } from "@/components/budget-row";
-import { DailyBars } from "@/components/daily-bars";
+import { DebtRow } from "@/components/debt-row";
 import { Ledger } from "@/components/ledger";
-import { Money } from "@/components/money";
-import { MonthSwitcher } from "@/components/month-switcher";
+import { SectionTitle } from "@/components/page";
+import { ProgressBar } from "@/components/progress-bar";
 import { EmptyState } from "@/components/states";
+import { textLink } from "@/components/styles";
 import { AddButtons } from "@/components/tx-sheet";
+import { FormAlert } from "@/components/ui";
 import { Link } from "@/i18n/navigation";
 import { groupAccounts } from "@/lib/accounts";
-import { budgetOverview } from "@/lib/budgets";
-import { formatDay, isMonthKey, monthOf } from "@/lib/dates";
+import { budgetOverview, NEAR_LIMIT } from "@/lib/budgets";
+import { getAccounts, getBudgets, getDebts, getEntries, getPrefs, getTotals } from "@/lib/data";
+import { formatDay, isMonthKey, monthOf, monthRange } from "@/lib/dates";
+import { dayBalances } from "@/lib/day-balance";
 import { formatMoney } from "@/lib/money";
-import { getAccounts, getBudgets, getDebts, getMonthEntries, getPrefs, getTotals } from "@/lib/data";
 import type { Transaction } from "@/lib/types";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -30,199 +33,205 @@ export default async function SummaryPage({ searchParams }: PageProps<"/[locale]
   const currentMonth = monthOf(prefs.today);
   const month = isMonthKey(m) && m <= currentMonth ? m : currentMonth;
   const isCurrentMonth = month === currentMonth;
+  const { start, end } = monthRange(month);
 
-  const [totals, entries, debts, accounts, budgets] = await Promise.all([getTotals(), getMonthEntries(month), getDebts(), getAccounts(), getBudgets()]);
+  // Sin fecha final: para saber cuánto había cada día hay que deshacer todo lo posterior.
+  const [totals, since, debts, accounts, budgets] = await Promise.all([getTotals(), getEntries({ start }), getDebts(), getAccounts(), getBudgets()]);
 
-  const txs: Transaction[] = [];
-  let monthIn = 0;
-  let monthOut = 0;
-  let todayNet = 0;
-  for (const e of entries) {
-    if (e.kind !== "tx") continue;
-    txs.push(e);
-    if (e.type === "income") monthIn += e.amount;
-    else monthOut += e.amount;
-    if (e.occurred_on === prefs.today) todayNet += e.type === "income" ? e.amount : -e.amount;
+  const entries = since.filter((e) => e.occurred_on <= end);
+  const isTx = (e: (typeof since)[number]) => e.kind === "tx";
+  const txs = entries.filter(isTx) as Transaction[];
+  const balances = dayBalances(totals.balance, since.filter(isTx) as Transaction[], month, prefs.today);
+  const nets = new Array<number>(balances.length).fill(0);
+  let monthNet = 0;
+  for (const tx of txs) {
+    const signed = tx.type === "income" ? tx.amount : -tx.amount;
+    monthNet += signed;
+    const day = Number(tx.occurred_on.slice(8, 10));
+    if (day <= nets.length) nets[day - 1] += signed;
   }
 
-  let iOwe = 0;
-  let owedToMe = 0;
-  for (const d of debts) {
-    if (d.direction === "i_owe") iOwe += d.remaining;
-    else owedToMe += d.remaining;
-  }
+  const openDebts = debts.filter((d) => d.remaining > 0);
+  const iOwe = openDebts.filter((d) => d.direction === "i_owe").reduce((s, d) => s + d.remaining, 0);
+  const owedToMe = openDebts.filter((d) => d.direction === "owed_to_me").reduce((s, d) => s + d.remaining, 0);
 
-  const topCategories = budgetOverview(txs, budgets).rows.slice(0, 4);
+  const overview = budgetOverview(txs, budgets);
+  const topCategories = overview.rows.slice(0, 4);
+  const budgetLeft = overview.limit - overview.spentInLimits;
+  const budgetPercent = overview.limit ? Math.round((overview.spentInLimits / overview.limit) * 100) : 0;
   const groups = groupAccounts(accounts.filter((a) => !a.archived));
   const money = { locale, currency: prefs.currency };
-  const fmt = (v: number, signed = false) => formatMoney(v, locale, prefs.currency, signed);
-  const monthName = formatDay(`${month}-01`, locale, { month: "long" }).toLowerCase();
+  const fmt = (v: number) => formatMoney(v, locale, prefs.currency);
+  const monthName = formatDay(start, locale, { month: "long" }).toLowerCase();
+  const monthQuery = isCurrentMonth ? {} : { m: month };
+
+  const accountsLink = groups.length ? (
+    <Link href="/accounts" className={textLink}>
+      {t("summary.seeAllAccounts")}
+    </Link>
+  ) : null;
 
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-bold md:text-4xl">{t("summary.title")}</h1>
-        <AddButtons className="hidden md:flex" />
-      </header>
+    <div className="flex flex-1 flex-col">
+      <div className="on-green -mx-5 -mt-[26px] overflow-x-clip rounded-b-[38px] px-5 pt-[26px] pb-4 max-md:bg-[linear-gradient(160deg,var(--green-1),var(--green-2))] md:m-0 md:overflow-visible md:p-0 md:pb-4">
+        <BalanceHero
+          key={`${month}|${prefs.today}`}
+          month={month}
+          total={totals.balance}
+          balances={balances}
+          nets={nets}
+          monthNet={monthNet}
+          actions={
+            <>
+              <AddButtons />
+              <Link href="/settings" aria-label={t("nav.settings")} className="glass flex size-11 shrink-0 items-center justify-center rounded-full md:hidden">
+                <UserRound size={21} strokeWidth={1.75} aria-hidden />
+              </Link>
+            </>
+          }
+        />
+      </div>
 
-      {password === "updated" ? (
-        <p role="status" className="rounded-field bg-income-tint px-3 py-2.5 text-sm text-income">
-          {t("summary.passwordUpdated")}
-        </p>
-      ) : null}
+      <div className="mt-6 flex flex-col gap-7 md:-mx-8 md:mt-0 md:flex-1 md:rounded-[28px] md:bg-bg md:px-8 md:py-7">
+        {password === "updated" ? <FormAlert tone="success">{t("summary.passwordUpdated")}</FormAlert> : null}
 
-      <section aria-labelledby="total">
-        <Banknote color="green">
-          <div className="px-5 pt-6 pb-5 md:px-8 md:pt-8">
-            <h2 id="total">
-              <NoteLabel>{t("summary.total")}</NoteLabel>
-            </h2>
-            <p className="num mt-2 text-[3rem] leading-[0.95] font-extrabold md:text-[4.5rem]">{fmt(totals.balance)}</p>
-            <p className="mt-3 max-w-md text-sm opacity-80">{t("summary.totalHint")}</p>
-          </div>
-          <dl className="grid grid-cols-2 gap-px border-t border-note-accent/30 bg-note-accent/30 sm:grid-cols-4">
-            {[
-              { label: t("summary.today"), value: isCurrentMonth ? fmt(todayNet, true) : "—", accent: false },
-              { label: t("summary.month"), value: fmt(monthIn - monthOut, true), accent: false },
-              { label: t("summary.in"), value: fmt(monthIn), accent: true },
-              { label: t("summary.out"), value: fmt(monthOut), accent: false },
-            ].map((cell) => (
-              <div key={cell.label} className="bg-note-bg px-5 py-4 md:px-8">
-                <dt className="text-sm opacity-80">{cell.label}</dt>
-                <dd className={`num mt-0.5 text-xl font-bold ${cell.accent ? "text-note-accent" : ""}`}>{cell.value}</dd>
+        <div className="grid gap-7 lg:grid-cols-2 lg:gap-9 xl:grid-cols-3">
+          <section aria-labelledby="accounts" className="min-w-0">
+            <SectionTitle id="accounts" action={accountsLink}>
+              {t("summary.accounts")}
+            </SectionTitle>
+            {groups.length ? (
+              <>
+                <ul className="scroll-x -mx-5 flex gap-2.5 px-5 pt-1 pb-3 md:hidden">
+                  {groups.map(({ account, total }) => (
+                    <li key={account.id} className="shrink-0">
+                      <Link href={`/accounts/${account.id}`} className="block rounded-2xl active:brightness-90">
+                        <MiniCard account={account} amount={fmt(total)} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-2 hidden md:block">
+                  <AccountStack groups={groups} />
+                </div>
+              </>
+            ) : (
+              <div className="rounded-cell bg-cell p-5">
+                <p className="font-semibold">{t("accounts.emptyTitle")}</p>
+                <p className="mt-1 mb-4 text-ink-soft">{t("accounts.emptyBody")}</p>
+                <StarterAccounts />
+                <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4 text-support text-ink-soft">
+                  {t("accounts.orCustom")}
+                  <AccountSheetButton variant="new" />
+                </div>
               </div>
-            ))}
-          </dl>
-        </Banknote>
-      </section>
+            )}
+          </section>
 
-      <section aria-labelledby="accounts">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 id="accounts" className="font-display text-xl font-bold">
-            {t("summary.accounts")}
-          </h2>
-          {groups.length ? (
-            <Link href="/accounts" className="rounded-field px-2 py-2 font-semibold text-gold hover:underline">
-              {t("summary.manageAccounts")}
-            </Link>
-          ) : null}
+          <Link href={{ pathname: "/budgets", query: monthQuery }} className="block rounded-cell bg-cell px-4 py-3.5 transition-colors duration-150 hover:bg-cell-hover md:hidden">
+            <span className="flex items-center justify-between gap-3 font-semibold">
+              <span className="flex items-center gap-2.5">
+                <ChartPie size={22} strokeWidth={1.75} aria-hidden />
+                {t("budgets.title")}
+              </span>
+              <ChevronRight size={20} aria-hidden />
+            </span>
+            {overview.limit ? (
+              <>
+                <ProgressBar className="mt-3 mb-2" percent={budgetPercent} label={t("budgets.progress", { percent: budgetPercent })} tone={budgetLeft < 0 ? "over" : budgetPercent >= NEAR_LIMIT ? "warn" : "plain"} />
+                <span className="num flex flex-wrap justify-between gap-x-3 text-support">
+                  <span>{t(budgetLeft < 0 ? "budgets.over" : "budgets.left", { amount: fmt(Math.abs(budgetLeft)) })}</span>
+                  <span className="text-ink-soft">{t("budgets.ofLimit", { spent: fmt(overview.spentInLimits), limit: fmt(overview.limit) })}</span>
+                </span>
+              </>
+            ) : (
+              <span className="mt-1.5 block text-support text-ink-soft">{t("budgets.emptyHint")}</span>
+            )}
+          </Link>
+
+          <section aria-labelledby="recent" className="min-w-0">
+            <SectionTitle
+              id="recent"
+              action={
+                entries.length ? (
+                  <Link href={{ pathname: "/transactions", query: monthQuery }} className={textLink}>
+                    {t("summary.seeAll")}
+                  </Link>
+                ) : null
+              }
+            >
+              {t("summary.recent")}
+            </SectionTitle>
+            {entries.length ? (
+              <Ledger flat entries={entries.slice(0, 5)} accounts={accounts} today={prefs.today} {...money} />
+            ) : (
+              <EmptyState icon={ArrowLeftRight} title={t("tx.empty", { month: monthName })}>
+                <p className="text-support text-ink-soft">{t("tx.emptyHint")}</p>
+              </EmptyState>
+            )}
+          </section>
+
+          <section aria-labelledby="debts-summary" className="hidden min-w-0 md:block">
+            <SectionTitle
+              id="debts-summary"
+              action={
+                <Link href="/debts" className={textLink}>
+                  {t("summary.seeDebts")}
+                </Link>
+              }
+            >
+              {t("debts.title")}
+            </SectionTitle>
+            {openDebts.length ? (
+              <ul>
+                {openDebts.slice(0, 4).map((d) => (
+                  <li key={d.id} className="border-t border-line first:border-0">
+                    <DebtRow debt={d} today={prefs.today} named {...money} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-ink-soft">{t("debts.none")}</p>
+            )}
+          </section>
         </div>
-        {groups.length ? (
-          <AccountsView hasPockets={groups.some((g) => g.pockets.length > 0)}>
-            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-              {groups.map(({ account, pockets, total }) => (
-                <li key={account.id}>
-                  <AccountNote account={account} total={total} available={account.balance} pocketCount={pockets.length} {...money} />
+
+        {topCategories.length ? (
+          <section aria-labelledby="where">
+            <SectionTitle
+              id="where"
+              action={
+                <Link href={{ pathname: "/budgets", query: monthQuery }} className={textLink}>
+                  {t("budgets.see")}
+                </Link>
+              }
+            >
+              {t("budgets.where")}
+            </SectionTitle>
+            <ul className="md:grid md:grid-cols-2 md:gap-x-9">
+              {topCategories.map((row) => (
+                <li key={row.category} className="flex border-t border-line first:border-0 md:nth-2:border-0">
+                  <BudgetRow row={row} month={month} isCurrentMonth={isCurrentMonth} {...money} />
                 </li>
               ))}
             </ul>
-          </AccountsView>
-        ) : (
-          <div className="rounded-panel border-2 border-dashed border-line bg-surface p-5">
-            <p className="font-display text-lg font-bold">{t("accounts.emptyTitle")}</p>
-            <p className="mt-1 mb-4 text-ink-soft">{t("accounts.emptyBody")}</p>
-            <StarterAccounts />
-            <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4 text-sm text-ink-soft">
-              {t("accounts.orCustom")}
-              <AccountSheetButton variant="new" />
-            </div>
-          </div>
-        )}
-      </section>
+          </section>
+        ) : null}
 
-      {topCategories.length ? (
-        <section aria-labelledby="where">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 id="where" className="font-display text-xl font-bold">
-              {t("budgets.where")}
-            </h2>
-            <Link href={{ pathname: "/budgets", query: isCurrentMonth ? {} : { m: month } }} className="shrink-0 rounded-field px-2 py-2 font-semibold text-gold hover:underline">
-              {t("budgets.see")}
+        <div className="grid grid-cols-2 gap-2.5 md:hidden">
+          {[
+            { href: "/planner", icon: TrendingUp, title: t("summary.howCard"), body: t("summary.howCardLink") },
+            { href: "/debts", icon: HandCoins, title: t("debts.title"), body: iOwe ? t("summary.youOwe", { amount: fmt(iOwe) }) : owedToMe ? t("summary.owedToYou", { amount: fmt(owedToMe) }) : t("debts.none") },
+          ].map(({ href, icon: Icon, title, body }) => (
+            <Link key={href} href={href} className="flex min-h-28 flex-col gap-3 rounded-cell bg-cell p-4 transition-colors duration-150 hover:bg-cell-hover">
+              <Icon size={24} strokeWidth={1.75} aria-hidden />
+              <span>
+                <span className="block font-semibold">{title}</span>
+                <span className="num block text-detail text-ink-soft">{body}</span>
+              </span>
             </Link>
-          </div>
-          <ul className="divide-y divide-line overflow-hidden rounded-panel border border-line bg-surface">
-            {topCategories.map((row) => (
-              <li key={row.category} className="flex">
-                <BudgetRow row={row} month={month} isCurrentMonth={isCurrentMonth} {...money} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <Link
-        href="/planner"
-        className="group flex items-center justify-between gap-4 rounded-panel border border-line bg-surface px-5 py-4 transition-colors duration-150 hover:bg-surface-2"
-      >
-        <span className="flex items-center gap-4">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary" aria-hidden>
-            <TrendingUp size={22} strokeWidth={1.75} />
-          </span>
-          <span>
-            <span className="block font-display text-lg font-bold">{t("summary.howCard")}</span>
-            <span className="block text-sm text-ink-soft">{t("summary.howCardBody")}</span>
-          </span>
-        </span>
-        <ChevronRight size={22} strokeWidth={1.75} className="shrink-0 text-ink-soft transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden />
-      </Link>
-
-      <section aria-labelledby="daily">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="daily" className="font-display text-xl font-bold">
-            {t("summary.daily")}
-          </h2>
-          <MonthSwitcher month={month} currentMonth={currentMonth} locale={locale} basePath="/" />
+          ))}
         </div>
-        <div className="rounded-panel border border-line bg-surface px-4 pt-4 pb-3">
-          <DailyBars month={month} transactions={txs} today={prefs.today} {...money} />
-        </div>
-      </section>
-
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section aria-labelledby="recent">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 id="recent" className="font-display text-xl font-bold">
-              {t("summary.recent")}
-            </h2>
-            {entries.length ? (
-              <Link href={{ pathname: "/transactions", query: isCurrentMonth ? {} : { m: month } }} className="rounded-field px-2 py-2 font-semibold text-gold hover:underline">
-                {t("summary.seeAll")}
-              </Link>
-            ) : null}
-          </div>
-          {entries.length ? (
-            <Ledger entries={entries.slice(0, 8)} accounts={accounts} today={prefs.today} {...money} />
-          ) : (
-            <EmptyState icon={ArrowLeftRight} title={t("tx.empty", { month: monthName })}>
-              <p className="text-sm text-ink-soft">{t("tx.emptyHint")}</p>
-            </EmptyState>
-          )}
-        </section>
-
-        <section aria-labelledby="debts-summary">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 id="debts-summary" className="font-display text-xl font-bold">
-              {t("summary.debts")}
-            </h2>
-            <Link href="/debts" className="rounded-field px-2 py-2 font-semibold text-gold hover:underline">
-              {t("summary.seeDebts")}
-            </Link>
-          </div>
-          <dl className="divide-y divide-line rounded-panel border border-line bg-surface">
-            <div className="flex items-baseline justify-between gap-3 px-4 py-4">
-              <dt className="font-semibold">{t("debts.iOwe")}</dt>
-              <dd className="text-xl font-bold">
-                <Money value={iOwe} {...money} className={iOwe ? "text-expense" : "text-ink-soft"} />
-              </dd>
-            </div>
-            <div className="flex items-baseline justify-between gap-3 px-4 py-4">
-              <dt className="font-semibold">{t("debts.owedToMe")}</dt>
-              <dd className="text-xl font-bold">
-                <Money value={owedToMe} {...money} className={owedToMe ? "text-income" : "text-ink-soft"} />
-              </dd>
-            </div>
-          </dl>
-        </section>
       </div>
     </div>
   );

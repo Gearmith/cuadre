@@ -8,6 +8,7 @@ import { annualRate, monthlyRate, type RatePeriod } from "@/lib/finance";
 import { amountToInput, formatMoney, parseAmount } from "@/lib/money";
 import type { Debt, DebtDirection } from "@/lib/types";
 import { usePrefs } from "./prefs";
+import { RadioSegments } from "./segmented";
 import { Sheet } from "./sheet";
 import { buttonStyles, inputClass } from "./styles";
 import { useToast } from "./toast";
@@ -40,7 +41,7 @@ export function DebtSheetButton({ debt, defaultDirection = "i_owe", className = 
           setOpen(true);
         }}
       >
-        {debt ? <Pencil size={18} strokeWidth={1.75} aria-hidden /> : <Plus size={18} strokeWidth={1.75} aria-hidden />}
+        {debt ? <Pencil size={18} aria-hidden /> : <Plus size={18} aria-hidden />}
         {debt ? t("edit") : t("add")}
       </button>
       <Sheet open={open} onClose={close} title={debt ? t("edit") : t("add")}>
@@ -65,22 +66,14 @@ function DebtForm({ debt, defaultDirection, onDone }: { debt?: Debt; defaultDire
       <input type="hidden" name="locale" value={locale} />
       {debt ? <input type="hidden" name="id" value={debt.id} /> : null}
 
-      <fieldset>
-        <legend className="mb-1.5 text-sm font-semibold">{t("debts.direction")}</legend>
-        <div className="grid grid-cols-2 gap-1 rounded-field bg-surface-2 p-1">
-          {(["i_owe", "owed_to_me"] as const).map((k) => (
-            <label
-              key={k}
-              className={`flex min-h-10 cursor-pointer items-center justify-center rounded-[5px] text-base font-semibold transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold ${
-                direction === k ? `bg-surface shadow-sm ${k === "i_owe" ? "text-expense" : "text-income"}` : "text-ink-soft hover:text-ink"
-              }`}
-            >
-              <input type="radio" name="direction" value={k} checked={direction === k} onChange={() => setDirection(k)} className="sr-only" />
-              {t(k === "i_owe" ? "debts.iOwe" : "debts.owedToMe")}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <RadioSegments
+        name="direction"
+        legend={t("debts.direction")}
+        showLegend
+        value={direction}
+        options={(["i_owe", "owed_to_me"] as const).map((k) => ({ value: k, label: t(k === "i_owe" ? "debts.iOwe" : "debts.owedToMe") }))}
+        onChange={setDirection}
+      />
 
       <Field label={t(direction === "i_owe" ? "debts.personIOwe" : "debts.personOwed")} error={err("person")}>
         {(p) => (
@@ -97,7 +90,7 @@ function DebtForm({ debt, defaultDirection, onDone }: { debt?: Debt; defaultDire
             autoComplete="off"
             defaultValue={debt ? amountToInput(debt.amount, locale) : ""}
             placeholder="0"
-            className={`${inputClass} num min-h-14 text-3xl! font-bold`}
+            className={`${inputClass} num min-h-16 text-[1.75rem]! font-semibold`}
           />
         )}
       </Field>
@@ -115,7 +108,7 @@ function DebtForm({ debt, defaultDirection, onDone }: { debt?: Debt; defaultDire
       <InterestFields debt={debt} locale={locale} err={err} />
 
       {state.error ? <FormAlert tone="error">{t(state.error)}</FormAlert> : null}
-      <SubmitButton pendingLabel={t("debts.saving")} className="w-full">
+      <SubmitButton pendingLabel={t("debts.saving")} className="min-h-[52px] w-full">
         {t("debts.save")}
       </SubmitButton>
     </form>
@@ -140,8 +133,8 @@ function InterestFields({ debt, locale, err }: { debt?: Debt; locale: string; er
     : undefined;
 
   return (
-    <fieldset className="flex flex-col gap-4 rounded-panel border border-line p-4">
-      <legend className="px-1 font-display text-lg font-bold">{t("interestSection")}</legend>
+    <fieldset className="flex flex-col gap-5 border-t border-line pt-5">
+      <legend className="float-left mb-4 w-full text-[1.25rem] font-bold tracking-[-0.02em]">{t("interestSection")}</legend>
       <Field label={t("rate")} error={err("interest_rate")} hint={equivalent ?? t("rateHint")}>
           {(p) => (
             <div className="relative">
@@ -153,7 +146,7 @@ function InterestFields({ debt, locale, err }: { debt?: Debt; locale: string; er
                 value={rate}
                 onChange={(e) => setRate(e.target.value)}
                 placeholder={t("ratePlaceholder")}
-                className={`${inputClass} num pr-9 text-xl! font-bold`}
+                className={`${inputClass} num pr-9 font-semibold`}
               />
               <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-ink-soft" aria-hidden>
                 %
@@ -161,22 +154,14 @@ function InterestFields({ debt, locale, err }: { debt?: Debt; locale: string; er
             </div>
           )}
       </Field>
-      <fieldset>
-        <legend className="mb-1.5 text-sm font-semibold">{t("ratePeriod")}</legend>
-        <div className="grid grid-cols-2 gap-1 rounded-field bg-surface-2 p-1">
-          {(["annual", "monthly"] as const).map((k) => (
-            <label
-              key={k}
-              className={`flex min-h-10 cursor-pointer items-center justify-center rounded-[6px] text-sm font-semibold transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold ${
-                period === k ? "bg-surface text-ink shadow-sm" : "text-ink-soft hover:text-ink"
-              }`}
-            >
-              <input type="radio" name="rate_period" value={k} checked={period === k} onChange={() => setPeriod(k)} className="sr-only" />
-              {t(k)}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <RadioSegments
+        name="rate_period"
+        legend={t("ratePeriod")}
+        showLegend
+        value={period}
+        options={(["annual", "monthly"] as const).map((k) => ({ value: k, label: t(k) }))}
+        onChange={setPeriod}
+      />
       <Field label={t("payment")} hint={t("paymentHint")} error={err("payment_amount")}>
         {(p) => (
           <input
@@ -186,7 +171,7 @@ function InterestFields({ debt, locale, err }: { debt?: Debt; locale: string; er
             autoComplete="off"
             defaultValue={debt?.payment_amount ? amountToInput(debt.payment_amount, locale) : ""}
             placeholder="0"
-            className={`${inputClass} num text-xl! font-bold`}
+            className={`${inputClass} num font-semibold`}
           />
         )}
       </Field>
@@ -211,7 +196,7 @@ export function PaymentSheetButton({ debt }: { debt: Debt }) {
           setOpen(true);
         }}
       >
-        <Plus size={18} strokeWidth={1.75} aria-hidden />
+        <Plus size={18} aria-hidden />
         {t("debts.registerPayment")}
       </button>
       <Sheet open={open} onClose={close} title={t("debts.registerPayment")}>
@@ -252,7 +237,7 @@ function PaymentForm({ debt, locale, today, onDone }: { debt: Debt; locale: stri
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder="0"
-            className={`${inputClass} num min-h-14 text-3xl! font-bold`}
+            className={`${inputClass} num min-h-16 text-[1.75rem]! font-semibold`}
           />
         )}
       </Field>
@@ -271,7 +256,7 @@ function PaymentForm({ debt, locale, today, onDone }: { debt: Debt; locale: stri
               value={interest}
               onChange={(e) => setInterest(e.target.value)}
               placeholder="0"
-              className={`${inputClass} num text-xl! font-bold`}
+              className={`${inputClass} num font-semibold`}
             />
           )}
         </Field>
@@ -283,7 +268,7 @@ function PaymentForm({ debt, locale, today, onDone }: { debt: Debt; locale: stri
         {(p) => <input {...p} name="note" maxLength={200} className={inputClass} />}
       </Field>
       {state.error ? <FormAlert tone="error">{t(state.error)}</FormAlert> : null}
-      <SubmitButton pendingLabel={t("debts.saving")} className="w-full">
+      <SubmitButton pendingLabel={t("debts.saving")} className="min-h-[52px] w-full">
         {t("debts.savePayment")}
       </SubmitButton>
     </form>

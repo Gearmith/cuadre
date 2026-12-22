@@ -1,12 +1,15 @@
-import { HandCoins } from "lucide-react";
+import { ChevronRight, HandCoins } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { DebtRow } from "@/components/debt-row";
 import { DebtSheetButton } from "@/components/debt-sheet";
-import { Money } from "@/components/money";
+import { Figure, Page, PageTitle } from "@/components/page";
+import { Segments, segmentClass } from "@/components/segmented";
 import { EmptyState } from "@/components/states";
+import { FormAlert } from "@/components/ui";
 import { Link } from "@/i18n/navigation";
 import { getDebts, getPrefs } from "@/lib/data";
+import { formatMoney } from "@/lib/money";
 import type { DebtDirection } from "@/lib/types";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -36,71 +39,61 @@ export default async function DebtsPage({ searchParams }: PageProps<"/[locale]/d
   const settled = list.filter((d) => d.remaining <= 0);
   const money = { locale, currency: prefs.currency };
 
-  const tabs: { key: DebtDirection; label: string; total: number; tone: string }[] = [
-    { key: "i_owe", label: t("debts.iOwe"), total: totalIOwe, tone: "text-expense" },
-    { key: "owed_to_me", label: t("debts.owedToMe"), total: totalOwed, tone: "text-income" },
-  ];
+  const total = direction === "i_owe" ? totalIOwe : totalOwed;
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-bold md:text-4xl">{t("debts.title")}</h1>
-        <DebtSheetButton defaultDirection={direction} />
-      </header>
-
-      {deleted ? (
-        <p role="status" className="rounded-field bg-surface-2 px-3 py-2.5 text-sm">
-          {t("toast.debtDeleted")}
-        </p>
-      ) : null}
-
-      <nav aria-label={t("debts.view")} className="grid grid-cols-2 gap-3">
-        {tabs.map((tab) => {
-          const active = tab.key === direction;
-          return (
-            <Link
-              key={tab.key}
-              href={{ pathname: "/debts", query: tab.key === "i_owe" ? {} : { view: tab.key } }}
-              aria-current={active ? "page" : undefined}
-              className={`rounded-panel border px-4 py-3 transition-colors duration-150 ${
-                active ? "border-primary bg-surface ring-1 ring-gold" : "border-line bg-surface hover:bg-surface-2"
-              }`}
-            >
-              <span className="block text-sm font-semibold text-ink-soft">{tab.label}</span>
-              <Money value={tab.total} {...money} className={`mt-0.5 block text-xl font-medium md:text-2xl ${tab.total ? tab.tone : "text-ink-soft"}`} />
-            </Link>
-          );
-        })}
-      </nav>
+    <Page
+      head={
+        <>
+          <PageTitle title={t("debts.title")}>
+            <DebtSheetButton defaultDirection={direction} />
+          </PageTitle>
+          <nav aria-label={t("debts.view")} className="mt-3 md:max-w-sm">
+            <Segments columns={2}>
+              {(["i_owe", "owed_to_me"] as const).map((key) => (
+                <Link key={key} href={{ pathname: "/debts", query: key === "i_owe" ? {} : { view: key } }} aria-current={key === direction ? "page" : undefined} className={segmentClass(key === direction)}>
+                  {t(key === "i_owe" ? "debts.iOwe" : "debts.owedToMe")}
+                </Link>
+              ))}
+            </Segments>
+          </nav>
+          <div className="mt-4">
+            <Figure label={t(direction === "i_owe" ? "debts.totalIOwe" : "debts.totalOwed")} value={formatMoney(total, locale, prefs.currency)} />
+          </div>
+        </>
+      }
+    >
+      {deleted ? <FormAlert tone="success">{t("toast.debtDeleted")}</FormAlert> : null}
 
       {open.length ? (
-        <ul className="divide-y divide-line overflow-hidden rounded-panel border border-line bg-surface">
+        <ul className="lg:grid lg:grid-cols-2 lg:gap-x-10">
           {open.map((d) => (
-            <li key={d.id}>
+            <li key={d.id} className="border-t border-line first:border-0 lg:nth-2:border-0">
               <DebtRow debt={d} today={prefs.today} {...money} />
             </li>
           ))}
         </ul>
       ) : (
         <EmptyState icon={HandCoins} title={t(direction === "i_owe" ? "debts.emptyIOwe" : "debts.emptyOwed")}>
-          <p className="max-w-sm text-sm text-ink-soft">{t("debts.emptyHint")}</p>
+          <p className="max-w-sm text-support text-ink-soft">{t("debts.emptyHint")}</p>
         </EmptyState>
       )}
 
       {settled.length ? (
-        <details className="group rounded-panel border border-line bg-surface">
-          <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold text-ink-soft hover:text-ink">
+        <details className="group rounded-cell bg-cell px-4">
+          <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between font-semibold [&::-webkit-details-marker]:hidden">
             {t("debts.settledSection", { count: settled.length })}
+            <ChevronRight size={20} className="transition-transform duration-150 group-open:rotate-90" aria-hidden />
           </summary>
-          <ul className="divide-y divide-line border-t border-line">
+          <ul>
             {settled.map((d) => (
-              <li key={d.id}>
+              <li key={d.id} className="border-t border-line">
                 <DebtRow debt={d} today={prefs.today} {...money} />
               </li>
             ))}
           </ul>
         </details>
       ) : null}
-    </div>
+    </Page>
   );
 }

@@ -2,14 +2,20 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { payoffPlan, type RatePeriod } from "@/lib/finance";
-import { amountToInput, formatMoney, parseAmount } from "@/lib/money";
-import { inputClass } from "./styles";
+import { formatDay } from "@/lib/dates";
+import { payoffBalances, payoffPlan, type RatePeriod } from "@/lib/finance";
+import { typedAmount } from "@/lib/amount-input";
+import { amountToInput, currencySymbol, formatMoney, parseAmount } from "@/lib/money";
+import { SliderField } from "./slider-field";
+import { FormAlert } from "./ui";
 
-function addMonths(isoDate: string, months: number) {
-  const d = new Date(isoDate + "T12:00:00Z");
-  d.setUTCMonth(d.getUTCMonth() + months);
-  return d;
+/** Con más columnas que esto, cada una quedaría demasiado delgada. */
+const MAX_BARS = 30;
+
+/** Redondea a una cifra cómoda para el riel (20.000, 500, 5…). */
+function stepFor(payment: number) {
+  const magnitude = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, payment))) - 1);
+  return Math.max(1, magnitude);
 }
 
 /** Plan de pagos de una deuda con interés y simulador de cuota. */
@@ -25,84 +31,94 @@ export function DebtPlan({
   remaining: number;
   rate: number;
   period: RatePeriod;
-  payment: number | null;
+  payment: number;
   locale: string;
   currency: string;
   today: string;
 }) {
   const t = useTranslations("debts");
   const money = (v: number) => formatMoney(v, locale, currency);
-  const base = payment ? payoffPlan(remaining, rate, period, payment) : null;
-  const [trial, setTrial] = useState(payment ? amountToInput(Math.round(payment * 1.2), locale) : "");
-  const trialValue = parseAmount(trial, locale);
-  const trialPlan = trialValue ? payoffPlan(remaining, rate, period, trialValue) : null;
-  const monthFmt = new Intl.DateTimeFormat(locale === "es" ? "es-CO" : "en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  const base = payoffPlan(remaining, rate, period, payment);
+  const [text, setText] = useState(amountToInput(payment, locale));
+  const trial = parseAmount(text, locale) ?? 0;
+  const plan = payoffPlan(remaining, rate, period, trial);
+  const symbol = currencySymbol(locale, currency);
 
-  if (!payment || !base) {
-    return (
-      <p className="rounded-panel border border-dashed border-line px-4 py-5 text-ink-soft">
-        {t("noPlan")}
-      </p>
-    );
-  }
+  const baseBars = payoffBalances(remaining, rate, period, payment);
+  const trialBars = payoffBalances(remaining, rate, period, trial);
+  const months = Math.max(baseBars.length, trialBars.length);
+  const every = Math.max(1, Math.ceil(months / MAX_BARS));
+  const bars = Array.from({ length: Math.ceil(months / every) }, (_, i) => ({ base: baseBars[i * every] ?? 0, trial: trialBars[i * every] ?? 0 }));
 
-  if (base.months === null) {
-    return (
-      <p role="alert" className="rounded-panel bg-expense-tint px-4 py-4 text-danger">
-        {t("planShort", { payment: money(payment), interest: money(base.nextInterest) })}
-      </p>
-    );
-  }
+  const endDate = (count: number) => {
+    const [y, m] = today.split("-").map(Number);
+    const month = new Date(Date.UTC(y, m - 1 + count, 1, 12)).toISOString().slice(0, 7);
+    return formatDay(`${month}-01`, locale, { month: "long", year: "numeric" }).toLowerCase().replace(/^\w/, (c) => (locale === "en" ? c.toUpperCase() : c));
+  };
 
-  let whatIf: string | null = null;
-  if (trialPlan && trialValue && trialValue !== payment) {
-    if (trialPlan.months === null) whatIf = t("whatIfShort");
-    else if (trialPlan.months < base.months)
-      whatIf = t("whatIfSaves", { months: base.months - trialPlan.months, amount: money(base.totalInterest - trialPlan.totalInterest) });
-    else if (trialPlan.months > base.months)
-      whatIf = t("whatIfWorse", { months: trialPlan.months - base.months, amount: money(trialPlan.totalInterest - base.totalInterest) });
-    else whatIf = t("whatIfSame");
-  }
-  const better = trialPlan && trialPlan.months !== null && trialPlan.months < base.months;
+  const step = stepFor(payment);
+  const min = Math.ceil((base.nextInterest + 1) / step) * step;
+  const max = Math.max(Math.ceil((payment * 3) / step) * step, min + step * 10);
+
+  let note: string;
+  if (plan.months === null) note = t("planShort", { payment: money(trial), interest: money(plan.nextInterest) });
+  else if (base.months === null || trial === payment) note = t("planTry");
+  else if (plan.months < base.months) note = t("whatIfSaves", { months: base.months - plan.months, payment: money(payment), amount: money(base.totalInterest - plan.totalInterest) });
+  else if (plan.months > base.months) note = t("whatIfWorse", { months: plan.months - base.months, payment: money(payment), amount: money(plan.totalInterest - base.totalInterest) });
+  else note = t("whatIfSame");
 
   return (
-    <div className="flex flex-col gap-4">
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line">
-        <div className="bg-surface px-4 py-3">
-          <dt className="text-sm text-ink-soft">{t("planMonths", { count: base.months })}</dt>
-          <dd className="num mt-0.5 text-xl font-bold">{monthFmt.format(addMonths(today, base.months))}</dd>
-        </div>
-        <div className="bg-surface px-4 py-3">
-          <dt className="text-sm text-ink-soft">{t("planNext")}</dt>
-          <dd className="num mt-0.5 text-xl font-bold text-expense">{money(base.nextInterest)}</dd>
-        </div>
-        <div className="bg-surface px-4 py-3">
-          <dt className="text-sm text-ink-soft">{t("planInterest")}</dt>
-          <dd className="num mt-0.5 text-xl font-bold text-expense">{money(base.totalInterest)}</dd>
-        </div>
-        <div className="bg-surface px-4 py-3">
-          <dt className="text-sm text-ink-soft">{t("planTotal")}</dt>
-          <dd className="num mt-0.5 text-xl font-bold">{money(remaining + base.totalInterest)}</dd>
-        </div>
-      </dl>
-
-      <div className="rounded-panel border border-line bg-surface p-4">
-        <p className="font-display text-lg font-bold">{t("whatIf")}</p>
-        <label htmlFor="whatif" className="mt-3 block text-sm font-semibold">
-          {t("whatIfLabel")}
-        </label>
-        <input
-          id="whatif"
-          inputMode="decimal"
-          autoComplete="off"
-          value={trial}
-          onChange={(e) => setTrial(e.target.value)}
-          className={`${inputClass} num mt-1.5 text-xl! font-bold`}
-          aria-describedby="whatif-result"
-        />
-        <p id="whatif-result" aria-live="polite" className={`mt-2 text-sm font-semibold ${better ? "text-income" : "text-ink-soft"}`}>
-          {whatIf}
+    <div className="grid gap-6 lg:grid-cols-2 lg:gap-10">
+      <div>
+        <p className="text-title" aria-live="polite">
+          {plan.months === null ? t("planNever") : t("planEnds", { date: endDate(plan.months) })}
         </p>
+        {bars.length ? (
+          <>
+            <div role="img" aria-label={t("planChart")} className="mt-5 flex h-[180px] items-end gap-[3px]">
+              {bars.map((bar, i) => (
+                <div key={i} className="relative h-full min-w-0 flex-1">
+                  <div className="absolute inset-x-0 bottom-0 rounded-sm bg-line" style={{ height: `${(Math.max(bar.base, bar.trial) / remaining) * 100}%` }} />
+                  <div className="absolute inset-x-0 bottom-0 rounded-sm bg-primary" style={{ height: `${(bar.trial / remaining) * 100}%` }} />
+                </div>
+              ))}
+            </div>
+            <div className="mt-2 flex justify-between text-detail text-ink-soft">
+              <span>{t("planToday")}</span>
+              <span>{endDate(months)}</span>
+            </div>
+          </>
+        ) : null}
+      </div>
+      <div>
+        <SliderField
+          id="whatif"
+          label={t("whatIfLabel")}
+          min={min}
+          max={max}
+          step={step}
+          value={trial}
+          text={text ? symbol + text : ""}
+          onSlide={(v) => setText(amountToInput(v, locale))}
+          onType={(v) => setText(typedAmount(v, locale))}
+        >
+          <div aria-live="polite" className="mt-1">
+            {plan.months === null ? <FormAlert tone="error">{note}</FormAlert> : <p className="text-pretty">{note}</p>}
+          </div>
+        </SliderField>
+        <dl className="mt-5">
+          {[
+            { label: t("planPayments"), value: plan.months === null ? "—" : String(plan.months) },
+            { label: t("planNext"), value: money(plan.nextInterest) },
+            { label: t("planInterest"), value: plan.months === null ? "—" : money(plan.totalInterest) },
+            { label: t("planTotal"), value: plan.months === null ? "—" : money(remaining + plan.totalInterest) },
+          ].map((row) => (
+            <div key={row.label} className="flex min-h-[50px] items-center justify-between gap-3 border-t border-line">
+              <dt>{row.label}</dt>
+              <dd className="num font-semibold">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </div>
   );

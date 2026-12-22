@@ -1,11 +1,14 @@
+import { CircleAlert, CircleCheck } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { cardCycle, cardStatement } from "@/lib/cards";
 import { getEntries } from "@/lib/data";
 import { formatDay } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import type { Account } from "@/lib/types";
+import { AccountSheetButton } from "./account-sheet";
+import { PayCardButton } from "./pay-card";
 import { ProgressBar } from "./progress-bar";
-import { MoveMoneyButton } from "./tx-sheet";
+
 
 /** Cupo, corte y pago de una tarjeta de crédito. */
 export async function CardPanel({ account, locale, currency, today }: { account: Account; locale: string; currency: string; today: string }) {
@@ -16,7 +19,13 @@ export async function CardPanel({ account, locale, currency, today }: { account:
   const hasCycle = statementDay !== null && paymentDay !== null;
 
   if (limit === null && !hasCycle) {
-    return <p className="rounded-panel border border-dashed border-line px-4 py-5 text-ink-soft">{t("noCard")}</p>;
+    return (
+      <section>
+        <h2 className="text-section">{t("cardSetupTitle")}</h2>
+        <p className="mt-1.5 mb-4 text-ink-soft">{t("cardSetupBody")}</p>
+        <AccountSheetButton variant="edit" account={account} label={t("cardSetup")} primary className="min-h-[52px] w-full md:w-auto" />
+      </section>
+    );
   }
 
   const cycle = hasCycle ? cardCycle(today, statementDay, paymentDay) : null;
@@ -27,48 +36,58 @@ export async function CardPanel({ account, locale, currency, today }: { account:
     : [];
   const statement = cardStatement(account.balance, since);
   const overdue = cycle !== null && statement.toPay > 0 && cycle.due < today;
+  const daysLeft = cycle ? Math.round((Date.parse(cycle.due) - Date.parse(today)) / 86_400_000) : 0;
 
   const owed = Math.max(0, -account.balance);
   const available = limit === null ? 0 : limit - owed;
   const percent = limit === null ? 0 : Math.round((owed / limit) * 100);
+  const canPay = owed > 0 && !account.archived;
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="overflow-hidden rounded-panel border border-line bg-surface">
-        {cycle ? (
-          <dl className="grid grid-cols-2 gap-px bg-line">
-            <div className="flex flex-col bg-surface px-4 py-4 sm:px-5">
-              <dt className="text-sm text-ink-soft">{t("cardToPay")}</dt>
-              <dd className="num mt-0.5 text-2xl font-bold">{fmt(statement.toPay)}</dd>
-              <dd className={`mt-0.5 text-sm ${overdue ? "font-semibold text-warn" : statement.toPay > 0 ? "" : "text-income"}`}>
-                {statement.toPay > 0 ? t(overdue ? "cardOverdue" : "cardDue", { date: day(cycle.due) }) : t("cardUpToDate")}
-              </dd>
-            </div>
-            <div className="flex flex-col bg-surface px-4 py-4 sm:px-5">
-              <dt className="text-sm text-ink-soft">{t("cardNew")}</dt>
-              <dd className="num mt-0.5 text-2xl font-bold">{fmt(statement.newCharges)}</dd>
-              <dd className="mt-0.5 text-sm">{t("cardNextCut", { date: day(cycle.nextCut) })}</dd>
-            </div>
-          </dl>
-        ) : null}
-        {limit !== null ? (
-          <div className={`px-4 py-4 sm:px-5 ${cycle ? "border-t border-line" : ""}`}>
-            <p className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
-              <span className="text-sm text-ink-soft">{t("cardAvailable")}</span>
-              <span className="num text-xl font-bold">{fmt(Math.max(0, available))}</span>
-            </p>
-            <ProgressBar percent={percent} label={t("cardUsed", { percent, limit: fmt(limit) })} tone={available < 0 ? "over" : percent >= 85 ? "warn" : "plain"} />
-            <p className={`mt-1.5 text-sm ${available < 0 ? "font-semibold text-expense" : "text-ink-soft"}`}>
-              {available < 0 ? t("cardOverLimit", { amount: fmt(-available) }) : t("cardUsed", { percent, limit: fmt(limit) })}
-            </p>
-          </div>
-        ) : null}
-      </div>
+    <div className="flex flex-col gap-5">
       {cycle ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-ink-soft">{t("cardNote")}</p>
-          {statement.toPay > 0 && !account.archived ? <MoveMoneyButton to={account.id} amount={statement.toPay} label={t("cardPay")} /> : null}
-        </div>
+        <section className={`rounded-cell p-4 ${overdue ? "bg-danger-tint" : "bg-ok-tint"}`}>
+          <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1">
+            <h2>{t("cardToPay")}</h2>
+            <span className={`flex items-center gap-1.5 text-support font-semibold ${overdue ? "text-danger" : "text-income"}`}>
+              {overdue ? <CircleAlert size={18} aria-hidden /> : <CircleCheck size={18} aria-hidden />}
+              {t(overdue ? "cardLate" : "cardOnTime")}
+            </span>
+          </div>
+          <p className="figure mt-0.5 text-title font-semibold!">{fmt(statement.toPay)}</p>
+          <p className="mt-0.5 text-support">
+            {statement.toPay > 0 ? t(overdue ? "cardOverdue" : "cardDue", { date: day(cycle.due), days: daysLeft }) : t("cardUpToDate")}
+          </p>
+          {canPay ? (
+            <div className="mt-3.5">
+              <PayCardButton cardId={account.id} statement={statement.toPay} owed={owed} />
+            </div>
+          ) : null}
+        </section>
+      ) : canPay ? (
+        <PayCardButton cardId={account.id} statement={0} owed={owed} />
+      ) : null}
+
+      {limit !== null ? (
+        <section>
+          <p className="flex flex-wrap justify-between gap-x-2.5 font-semibold">
+            <span>{t(available < 0 ? "cardOverLimit" : "cardAvailable")}</span>
+            <span className={`num ${available < 0 ? "text-danger" : ""}`}>{fmt(Math.abs(available))}</span>
+          </p>
+          <ProgressBar thick className="mt-2 mb-1.5" percent={percent} label={t("cardUsed", { used: fmt(owed), percent, limit: fmt(limit) })} tone={available < 0 ? "over" : percent >= 85 ? "warn" : "plain"} />
+          <p className="num text-detail text-ink-soft">{t("cardUsed", { used: fmt(owed), percent, limit: fmt(limit) })}</p>
+        </section>
+      ) : null}
+
+      {cycle ? (
+        <section>
+          <p className="flex flex-wrap items-baseline justify-between gap-x-2.5">
+            <span className="text-[1.25rem] font-bold tracking-[-0.02em]">{t("cardNew")}</span>
+            <span className="num font-semibold">{fmt(statement.newCharges)}</span>
+          </p>
+          <p className="mt-1 text-detail text-ink-soft">{t("cardNextCut", { date: day(cycle.nextCut) })}</p>
+          <p className="mt-1 text-detail text-ink-soft">{t("cardNote")}</p>
+        </section>
       ) : null}
     </div>
   );

@@ -42,19 +42,19 @@ export async function EntrySearch({ filters, accounts, month, locale }: { filter
           placeholder={t("tx.searchPlaceholder")}
           className={`${inputClass} min-w-0 flex-1`}
         />
-        <button type="submit" className={`${buttonStyles.secondary} shrink-0`}>
+        <button type="submit" className={`${buttonStyles.secondary} min-h-[50px] shrink-0`}>
           <Search size={18} strokeWidth={1.75} aria-hidden />
           <span className="sr-only sm:not-sr-only">{t("tx.search")}</span>
         </button>
       </div>
-      <details className="rounded-field border border-line bg-surface">
-        <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm font-semibold text-ink-soft hover:text-ink">
+      <details className="rounded-cell bg-cell">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-support font-semibold">
           <SlidersHorizontal size={18} strokeWidth={1.75} className="shrink-0" aria-hidden />
           {t("tx.filters")}
-          {active.length ? <span className="min-w-0 truncate text-ink">{active.join(" · ")}</span> : null}
+          {active.length ? <span className="min-w-0 truncate font-normal text-ink-soft">{active.join(" · ")}</span> : null}
         </summary>
-        <div className="grid grid-cols-1 gap-3 border-t border-line p-3 sm:grid-cols-3">
-          <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold">
+        <div className="grid grid-cols-1 gap-3 border-t border-line p-4 sm:grid-cols-3">
+          <label className="flex min-w-0 flex-col gap-2 font-semibold">
             {t("tx.period")}
             <select name="period" defaultValue={filters.period} className={`${inputClass} font-normal`}>
               {PERIODS.map((p) => (
@@ -65,7 +65,7 @@ export async function EntrySearch({ filters, accounts, month, locale }: { filter
             </select>
           </label>
           {categories.length ? (
-            <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold">
+            <label className="flex min-w-0 flex-col gap-2 font-semibold">
               {t("tx.category")}
               <select name="cat" defaultValue={filters.category ?? ""} className={`${inputClass} font-normal`}>
                 <option value="">{t("tx.anyCategory")}</option>
@@ -86,7 +86,7 @@ export async function EntrySearch({ filters, accounts, month, locale }: { filter
               </select>
             </label>
           ) : null}
-          <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold">
+          <label className="flex min-w-0 flex-col gap-2 font-semibold">
             {t("tx.account")}
             <select name="account" defaultValue={filters.accountId ?? ""} className={`${inputClass} font-normal`}>
               <option value="">{t("tx.anyAccount")}</option>
@@ -97,7 +97,7 @@ export async function EntrySearch({ filters, accounts, month, locale }: { filter
               ))}
             </select>
           </label>
-          <button type="submit" className={`${buttonStyles.secondary} sm:col-span-3 sm:w-fit`}>
+          <button type="submit" className={`${buttonStyles.primary} sm:col-span-3 sm:w-fit`}>
             {t("tx.apply")}
           </button>
         </div>

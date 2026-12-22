@@ -8,6 +8,7 @@ import { NOTE_COLORS } from "@/lib/accounts";
 import { amountToInput } from "@/lib/money";
 import type { Account, AccountKind, NoteColor } from "@/lib/types";
 import { usePrefs } from "./prefs";
+import { RadioSegments } from "./segmented";
 import { Sheet } from "./sheet";
 import { buttonStyles, inputClass } from "./styles";
 import { useToast } from "./toast";
@@ -32,9 +33,14 @@ export function AccountSheetButton({
   account,
   parentId,
   parentColor,
+  label: customLabel,
+  primary = false,
   className = "",
 }: {
   variant: Variant;
+  /** Texto del botón, si no es el de siempre. */
+  label?: string;
+  primary?: boolean;
   account?: Account;
   parentId?: string;
   parentColor?: NoteColor;
@@ -51,14 +57,14 @@ export function AccountSheetButton({
     <>
       <button
         type="button"
-        className={`${variant === "new" ? buttonStyles.primary : buttonStyles.secondary} ${className}`}
+        className={`${primary ? buttonStyles.primary : buttonStyles.secondary} ${className}`}
         onClick={() => {
           setSession((s) => s + 1);
           setOpen(true);
         }}
       >
-        <Icon size={18} strokeWidth={1.75} aria-hidden />
-        {label}
+        {customLabel ? null : <Icon size={18} aria-hidden />}
+        {customLabel ?? label}
       </button>
       <Sheet open={open} onClose={close} title={label}>
         <AccountForm key={session} account={account} pocketParent={variant === "pocket" ? parentId : undefined} parentColor={parentColor} onDone={close} />
@@ -99,22 +105,14 @@ function AccountForm({
       {isPocket ? <input type="hidden" name="parent_id" value={account?.parent_id ?? pocketParent ?? ""} /> : null}
 
       {!isPocket && !account ? (
-        <fieldset>
-          <legend className="mb-1.5 text-sm font-semibold">{t("accounts.kind")}</legend>
-          <div className="grid grid-cols-3 gap-1 rounded-field bg-surface-2 p-1">
-            {(["bank", "cash", "credit"] as const).map((k) => (
-              <label
-                key={k}
-                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-[6px] px-2 text-center text-sm leading-tight font-semibold transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold ${
-                  kind === k ? "bg-surface text-ink shadow-sm" : "text-ink-soft hover:text-ink"
-                }`}
-              >
-                <input type="radio" name="kind_pick" value={k} checked={kind === k} onChange={() => setKind(k)} className="sr-only" />
-                {t(`accounts.kinds.${k}`)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <RadioSegments
+          name="kind_pick"
+          legend={t("accounts.kind")}
+          showLegend
+          value={kind}
+          options={(["bank", "cash", "credit"] as const).map((k) => ({ value: k as AccountKind, label: t(k === "credit" ? "accounts.kindCredit" : `accounts.kinds.${k}`) }))}
+          onChange={setKind}
+        />
       ) : null}
 
       <Field label={t("accounts.name")} error={err("name")}>
@@ -145,7 +143,7 @@ function AccountForm({
             autoComplete="off"
             defaultValue={initial !== null ? amountToInput(initial, locale) : ""}
             placeholder="0"
-            className={`${inputClass} num min-h-14 text-3xl! font-bold`}
+            className={`${inputClass} num min-h-16 text-[1.75rem]! font-semibold`}
           />
         )}
       </Field>
@@ -161,7 +159,7 @@ function AccountForm({
                 autoComplete="off"
                 defaultValue={account?.interest_rate != null ? String(account.interest_rate).replace(".", locale === "es" ? "," : ".") : ""}
                 placeholder={locale === "es" ? "Ej: 9,5" : "E.g. 9.5"}
-                className={`${inputClass} num pr-9 text-xl! font-bold`}
+                className={`${inputClass} num pr-9 font-semibold`}
               />
               <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-ink-soft" aria-hidden>
                 %
@@ -182,7 +180,7 @@ function AccountForm({
                 autoComplete="off"
                 defaultValue={account?.goal_amount != null ? amountToInput(account.goal_amount, locale) : ""}
                 placeholder="0"
-                className={`${inputClass} num text-xl! font-bold`}
+                className={`${inputClass} num font-semibold`}
               />
             )}
           </Field>
@@ -203,7 +201,7 @@ function AccountForm({
                 autoComplete="off"
                 defaultValue={account?.credit_limit != null ? amountToInput(account.credit_limit, locale) : ""}
                 placeholder="0"
-                className={`${inputClass} num text-xl! font-bold`}
+                className={`${inputClass} num font-semibold`}
               />
             )}
           </Field>
@@ -220,25 +218,25 @@ function AccountForm({
                       maxLength={2}
                       defaultValue={account?.[name] ?? ""}
                       placeholder={name === "statement_day" ? "15" : "5"}
-                      className={`${inputClass} num text-xl! font-bold`}
+                      className={`${inputClass} num font-semibold`}
                     />
                   )}
                 </Field>
               ))}
             </div>
-            <p className="mt-1.5 text-sm text-ink-soft">{t("accounts.dayHint")}</p>
+            <p className="mt-2 text-detail text-ink-soft">{t("accounts.dayHint")}</p>
           </div>
         </>
       ) : null}
 
       <fieldset>
-        <legend className="mb-2 text-sm font-semibold">{t("accounts.color")}</legend>
+        <legend className="mb-2 font-semibold">{t("accounts.color")}</legend>
         <div className="flex flex-wrap gap-3">
           {NOTE_COLORS.map((c) => (
             <label
               key={c}
-              className={`note-${c} relative flex size-11 cursor-pointer items-center justify-center rounded-full bg-note-bg text-note-accent ring-offset-2 ring-offset-surface has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-gold ${
-                color === c ? "ring-2 ring-ink" : ""
+              className={`card-${c} surface-card relative flex h-11 w-[58px] cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-primary ${
+                color === c ? "outline-2 outline-offset-2 outline-ink" : ""
               }`}
             >
               <input type="radio" name="color" value={c} checked={color === c} onChange={() => setColor(c)} className="sr-only" />
@@ -250,7 +248,7 @@ function AccountForm({
       </fieldset>
 
       {state.error ? <FormAlert tone="error">{t(state.error)}</FormAlert> : null}
-      <SubmitButton pendingLabel={t("accounts.saving")} className="w-full">
+      <SubmitButton pendingLabel={t("accounts.saving")} className="min-h-[52px] w-full">
         {t("accounts.save")}
       </SubmitButton>
     </form>
@@ -285,8 +283,8 @@ export function StarterAccounts() {
             return (
               <label
                 key={s.key}
-                className={`note-${s.color} flex min-h-14 cursor-pointer items-center gap-2.5 rounded-field border-2 px-3 font-semibold transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold ${
-                  on ? "border-transparent bg-note-bg text-note-ink" : "border-line bg-surface text-ink-soft"
+                className={`card-${s.color} flex min-h-14 cursor-pointer items-center gap-2.5 rounded-2xl px-3 text-support font-semibold transition-colors duration-150 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${
+                  on ? "surface-card" : "bg-bg text-ink inset-ring inset-ring-rail"
                 }`}
               >
                 <input
@@ -304,7 +302,7 @@ export function StarterAccounts() {
                   }
                   className="sr-only"
                 />
-                <span className={`flex size-5 shrink-0 items-center justify-center rounded-[5px] border ${on ? "border-note-accent bg-note-accent text-note-bg" : "border-line"}`} aria-hidden>
+                <span className={`flex size-5 shrink-0 items-center justify-center rounded-md border-[1.5px] ${on ? "border-white bg-white text-black" : "border-rail"}`} aria-hidden>
                   {on ? <Check size={14} strokeWidth={3} /> : null}
                 </span>
                 {t(`accounts.${s.label}`)}

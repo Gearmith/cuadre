@@ -1,43 +1,48 @@
+import { CircleAlert, TriangleAlert } from "lucide-react";
 import { createElement } from "react";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import type { BudgetRow as Row } from "@/lib/budgets";
+import { NEAR_LIMIT, type BudgetRow as Row } from "@/lib/budgets";
 import { categoryIcon } from "@/lib/categories";
 import { formatMoney } from "@/lib/money";
 import { ProgressBar } from "./progress-bar";
 
-/** Una categoría del mes: gastado, límite y lo que queda. Lleva a sus movimientos. */
+/** Una categoría con límite: lo que queda, avance y gastado. Lleva a su detalle. */
 export async function BudgetRow({ row, month, isCurrentMonth, locale, currency }: { row: Row; month: string; isCurrentMonth: boolean; locale: string; currency: string }) {
   const t = await getTranslations();
   const fmt = (v: number) => formatMoney(v, locale, currency);
-  const percent = row.limit ? Math.round((row.spent / row.limit) * 100) : 0;
-  const over = row.left !== null && row.left < 0;
-  const near = !over && percent >= 85;
+  const { limit, left } = row;
+  const percent = limit ? Math.round((row.spent / limit) * 100) : 0;
+  const over = left !== null && left < 0;
+  const near = !over && percent >= NEAR_LIMIT;
 
   return (
     <Link
-      href={{ pathname: "/transactions", query: { type: "expense", cat: row.category, ...(isCurrentMonth ? {} : { m: month }) } }}
-      className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-surface-2 focus-visible:-outline-offset-2"
+      href={{ pathname: `/budgets/${row.category}`, query: isCurrentMonth ? {} : { m: month } }}
+      className="flex min-h-[62px] min-w-0 flex-1 gap-3 rounded-lg py-3 transition-colors duration-150 hover:bg-cell"
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-ink" aria-hidden>
-        {createElement(categoryIcon(row.category), { size: 20, strokeWidth: 1.75 })}
-      </span>
+      {createElement(categoryIcon(row.category), { size: 23, strokeWidth: 1.75, className: "shrink-0", "aria-hidden": true })}
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="flex flex-wrap items-center justify-between gap-x-2.5">
           <span className="font-semibold">{t(`categories.expense.${row.category}`)}</span>
-          <span className="num text-lg font-semibold">{fmt(row.spent)}</span>
+          {limit === null || left === null ? (
+            <span className="num">{fmt(row.spent)}</span>
+          ) : (
+            <span className={`num flex items-center gap-1.5 text-support ${over ? "font-semibold text-danger" : near ? "font-semibold text-warn" : ""}`}>
+              {over ? <CircleAlert size={17} aria-hidden /> : near ? <TriangleAlert size={17} aria-hidden /> : null}
+              {left === 0 ? t("budgets.exact") : t(over ? "budgets.over" : near ? "budgets.near" : "budgets.left", { amount: fmt(Math.abs(left)) })}
+            </span>
+          )}
         </span>
-        {row.limit !== null && row.left !== null ? (
+        {limit === null ? null : (
           <>
-            <ProgressBar className="mt-1.5" percent={percent} label={t("budgets.progress", { percent })} tone={over ? "over" : near ? "warn" : "plain"} />
-            <span className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-sm text-ink-soft">
-              <span className={over ? "font-semibold text-expense" : near ? "font-semibold text-warn" : ""}>
-                {row.left === 0 ? t("budgets.exact") : t(over ? "budgets.over" : "budgets.left", { amount: fmt(Math.abs(row.left)) })}
-              </span>
-              <span>{t("budgets.ofLimit", { spent: fmt(row.spent), limit: fmt(row.limit) })}</span>
+            <ProgressBar className="mt-1.5 mb-1" percent={percent} label={t("budgets.progress", { percent })} tone={over ? "over" : near ? "warn" : "plain"} />
+            <span className="num flex justify-between gap-3 text-detail text-ink-soft">
+              <span>{t("budgets.ofLimit", { spent: fmt(row.spent), limit: fmt(limit) })}</span>
+              <span>{percent} %</span>
             </span>
           </>
-        ) : null}
+        )}
       </span>
     </Link>
   );
