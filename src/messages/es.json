@@ -499,7 +499,7 @@
     "copOwed": "En pesos",
     "owedTotal": "Debes hoy, aproximado",
     "usdSplit": "{cop} en pesos y {usd} en dólares",
-    "trmToday": "Dólares a la TRM de hoy: {rate}",
+    "trmToday": "Dólares a la tasa de hoy: {rate}",
     "trmMissing": "No pudimos consultar la TRM de hoy. El total no incluye los dólares.",
     "usdApprox": "Aprox. {amount}",
     "payCop": "Pagar pesos",
@@ -507,7 +507,8 @@
     "usdCovered": "Dólares que pagas",
     "copPaid": "Pesos que salen de tu cuenta",
     "copPaidHint": "Calculado con la TRM de hoy. Cámbialo por lo que cobró tu banco.",
-    "copPaidEmpty": "Escribe los pesos que cobró tu banco."
+    "copPaidEmpty": "Escribe los pesos que cobró tu banco.",
+    "owedNoUsd": "Debes hoy, sin contar los dólares"
   },
   "planner": {
     "title": "Proyección",

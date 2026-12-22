@@ -22,7 +22,7 @@ import { archiveAccount, deleteAccount } from "@/lib/actions/accounts";
 import { isUuid } from "@/lib/actions/helpers";
 import { formatDay, isMonthKey, monthOf } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { formatUsd, fullBalance } from "@/lib/usd";
+import { formatUsd, fullBalance, missingRate } from "@/lib/usd";
 import { getAccounts, getMonthEntries, getPrefs, getToday } from "@/lib/data";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/accounts/[id]">): Promise<Metadata> {
@@ -64,7 +64,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
           <div className="mt-4 md:max-w-lg">
             <AccountHero
               account={account}
-              label={t(isCard ? (hasUsd ? "accounts.owedTotal" : "accounts.owedToday") : pockets.length ? "accounts.balance" : "accounts.available")}
+              label={t(isCard ? (missingRate(account) ? "accounts.owedNoUsd" : hasUsd ? "accounts.owedTotal" : "accounts.owedToday") : pockets.length ? "accounts.balance" : "accounts.available")}
               amount={fmt(isCard ? Math.max(0, -total) : total)}
             >
               {pockets.length ? (

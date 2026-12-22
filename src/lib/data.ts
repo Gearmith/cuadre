@@ -6,7 +6,7 @@ import { DEFAULT_TZ, monthRange, todayIn } from "./dates";
 import { entryHints, type EntryHints } from "./entry-hints";
 import { DEFAULT_CURRENCY, isCurrency, type Currency } from "./money";
 import { createClient, getUser } from "./supabase/server";
-import { getTrm } from "./trm";
+import { getTodayRate } from "./trm";
 import type { Account, Debt, DebtPayment, Entry, Transaction, Transfer } from "./types";
 import { fullBalance, missingRate } from "./usd";
 
@@ -42,7 +42,7 @@ export async function getTotals(): Promise<{ balance: number; missingRate: boole
   const expense = Number(data?.expense ?? 0);
   const initial = Number(data?.initial ?? 0);
   const usd = Number(data?.usd ?? 0);
-  const total = { balance: initial + income - expense, usd_balance: usd, usd_rate: usd ? await getTrm(await getToday()) : null };
+  const total = { balance: initial + income - expense, usd_balance: usd, usd_rate: usd ? await getTodayRate(await getToday()) : null };
   return { balance: fullBalance(total), missingRate: missingRate(total) };
 }
 
@@ -61,7 +61,7 @@ export const getAccounts = cache(async (): Promise<Account[]> => {
   const balances = new Map(
     ((balRes.data ?? []) as { account_id: string; balance: number; usd_balance: number | null }[]).map((b) => [b.account_id, b] as const),
   );
-  const rate = [...balances.values()].some((b) => b.usd_balance !== null) ? await getTrm(await getToday()) : null;
+  const rate = [...balances.values()].some((b) => b.usd_balance !== null) ? await getTodayRate(await getToday()) : null;
   return (accRes.data ?? []).map((a) => ({
     ...(a as Omit<Account, "balance" | "usd_balance" | "usd_rate">),
     initial_balance: Number(a.initial_balance),

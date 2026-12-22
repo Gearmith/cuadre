@@ -25,3 +25,5 @@ Branch `feat/usd-cards`, from `feat/instant-navigation`. Tests: `npm test`, plus
 - 2026-12-22: migration 005 applied twice over seeded data; peso balances and totals identical before and after. Browser checks pass: purchase, rate per date, rate by hand, payment, limits, CSV, source down. The source sometimes answers with an empty list, so only valid rates are cached.
 - Found, not fixed (older than this work): after a validation error, the account form goes back to its saved text values.
 - Pending: the user runs migration 005 in Supabase before deploying.
+- L3 (2026-12-22, user): "No esta sumando la deuda en dolares a la tarjeta, ya me dejo agregarla y bien, pero no la sumo, entonces dice que debo menos de lo que realmente debo"
+- 2026-12-22: likely cause: datos.gov.co took 1 to 9 s in 12 requests, with two 503, and the app waited 2.5 s. Without a rate, dollars were left out. Now the Superfinanciera service (about 0.3 s) runs alongside it, with a market rate as backup. Branch `fix/usd-card-total`.
