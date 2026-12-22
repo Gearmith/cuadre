@@ -2,6 +2,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 import { redirect } from "@/i18n/navigation";
 import { BottomNav, SideNav } from "@/components/app-nav";
+import { AppClockStrip } from "@/components/clock-strip";
 import { GuillocheDefs } from "@/components/guilloche";
 import { PrefsProvider } from "@/components/prefs";
 import { TimezoneSync } from "@/components/timezone-sync";
@@ -21,6 +22,7 @@ export default async function AppLayout({ children }: LayoutProps<"/[locale]">) 
       <ToastProvider>
         <TxSheetProvider>
           <GuillocheDefs />
+          <AppClockStrip />
           <TimezoneSync current={cookieStore.get("tz")?.value} />
           <a href="#main" className="sr-only z-50 rounded-full bg-primary px-4 py-3 font-semibold text-on-primary focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
             {t("skip")}

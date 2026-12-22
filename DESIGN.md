@@ -51,7 +51,7 @@ Tokens CSS en `src/app/globals.css`. Nunca hex sueltos en componentes.
 - **Cuenta** (`bank`), **Efectivo** (`cash`), **Tarjeta de crédito** (`credit`, saldo normalmente negativo) y **Bolsillo o cajita** (`pocket`, siempre dentro de otra cuenta).
 - Saldo de cuenta = saldo inicial + ingresos − gastos + lo que entra por movimientos − lo que sale.
 - **Tienes en total** = suma de todas las cuentas (las tarjetas restan).
-- En el Resumen y en Cuentas, cada tarjeta muestra el total con sus bolsillos. Al abrirla se ve lo **disponible** y cada bolsillo.
+- En el Resumen y en Cuentas, cada tarjeta muestra lo **disponible**. El botón "Incluir bolsillos" (`accounts-view.tsx`) cambia a la cuenta más sus bolsillos. Al abrirla se ve lo **disponible** y cada bolsillo.
 - **Mover plata** entre cuentas no es gasto ni ingreso: no cambia el total ni el balance del día/mes.
 
 - **Meta de un bolsillo:** monto y, si se quiere, fecha. Con fecha se calcula cuánto guardar al mes (lo que falta ÷ meses de calendario). `src/lib/goals.ts`.
@@ -93,6 +93,12 @@ Tokens CSS en `src/app/globals.css`. Nunca hex sueltos en componentes.
 ## Navegación
 
 Celular: barra flotante con Resumen, Movimientos, Cuentas y Deudas, más el botón de agregar. Presupuesto, Proyección y Ajustes se abren desde el Resumen. Computador: menú lateral con todo.
+
+## App instalada en iPhone
+
+- **Barra de la hora y la batería:** estilo `default`, con el color que declara `ClockStrip`: verde en Resumen y entrada, fondo en lo demás. Con `black-translucent` iOS 26 difumina la parte de arriba.
+- **Pantalla de inicio:** el logo centrado sobre blanco o negro según el sistema. Primero la imagen de iOS (`/splash/…`, una por tamaño de iPhone, en `src/lib/launch-screens.ts`) y luego `Splash` con el logo en el mismo punto, hasta que la app responde.
+- Al cambiar el ícono, regenerar `public/icons/launch-mark.png` y `src/app/launch-mark.css`. iOS sólo toma los cambios al volver a agregar la app a la pantalla de inicio.
 
 ## Ícono de la app
 

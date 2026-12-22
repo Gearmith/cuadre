@@ -345,3 +345,43 @@ dialog.sheet::backdrop, dialog.confirm::backdrop {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Pantalla de inicio de la app instalada. Sigue el tema del sistema, como la imagen de iOS que la precede.
+   Ver `components/splash.tsx` y `lib/launch-screens.ts`. El logo está en `launch-mark.css`. */
+.splash {
+  display: none;
+  --launch: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  .splash { --launch: #000000; }
+}
+@keyframes splash-timeout {
+  to { opacity: 0; visibility: hidden; }
+}
+@media (display-mode: standalone) {
+  .splash {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: block;
+    background: var(--launch);
+    pointer-events: none;
+    animation: splash-timeout 200ms ease-out 5s forwards;
+    transition: opacity 200ms ease-out, visibility 200ms;
+  }
+  /* Mismo punto donde iOS dibujó el logo: el centro de la pantalla. Si la hora tiene su propia barra,
+     no hay área segura y la página empieza debajo de esa barra. */
+  .splash::before {
+    content: "";
+    position: absolute;
+    left: calc(50% - 56px);
+    top: calc(var(--screen-height, 100dvh) / 2 - 56px - max(0px, var(--screen-height, 100dvh) - 100dvh - env(safe-area-inset-top) * 1000));
+    width: 112px;
+    height: 112px;
+    background-size: 100%;
+  }
+  html[data-started] .splash {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

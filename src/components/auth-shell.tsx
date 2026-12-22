@@ -2,6 +2,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
+import { ClockStrip } from "./clock-strip";
 import { GuillocheDefs, Rose } from "./guilloche";
 
 /** Marco de las pantallas de entrada: la marca sobre verde y el formulario debajo (al lado en computador). */
@@ -11,6 +12,7 @@ export async function AuthShell({ title, lead, children, footer, path }: { title
   return (
     <main className="flex min-h-dvh flex-col md:flex-row">
       <GuillocheDefs />
+      <ClockStrip green />
       <div className="surface-green on-green relative overflow-hidden rounded-b-[38px] px-5 pt-6 pb-8 md:flex md:flex-1 md:flex-col md:rounded-none md:p-11">
         <div className="flex min-h-11 items-center justify-between">
           <span translate="no" className="text-section">
