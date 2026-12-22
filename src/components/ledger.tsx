@@ -1,5 +1,5 @@
 import { ArrowLeftRight } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { useTranslations } from "next-intl";
 import { accountLabel } from "@/lib/accounts";
 import { categoryIcon } from "@/lib/categories";
 import { formatDay, formatDayMonth, shiftDay } from "@/lib/dates";
@@ -45,8 +45,8 @@ function groupByDay(entries: Entry[], focusAccountId?: string) {
 }
 
 /** Lista de movimientos agrupada por día. */
-export async function Ledger({ entries, accounts, locale, currency, today, headingLevel: Heading = "h3", flat = false, byNote = false, focusAccountId }: Props) {
-  const t = await getTranslations();
+export function Ledger({ entries, accounts, locale, currency, today, headingLevel: Heading = "h3", flat = false, byNote = false, focusAccountId }: Props) {
+  const t = useTranslations();
   const byId = new Map(accounts.map((a) => [a.id, a]));
   const name = (id: string | null) => {
     const a = id ? byId.get(id) : undefined;

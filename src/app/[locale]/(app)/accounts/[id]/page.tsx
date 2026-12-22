@@ -9,8 +9,10 @@ import { CardPanel } from "@/components/card-panel";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { GoalProgress } from "@/components/goal-progress";
 import { Ledger } from "@/components/ledger";
+import { Live } from "@/components/live-nav";
 import { MonthSwitcher } from "@/components/month-switcher";
 import { BackHeader, Hint, Page, SectionTitle } from "@/components/page";
+import { RowsSkeleton } from "@/components/skeletons";
 import { EmptyState } from "@/components/states";
 import { buttonStyles } from "@/components/styles";
 import { MoveMoneyButton, QuickActions, RegisterYieldButton } from "@/components/tx-sheet";
@@ -20,7 +22,7 @@ import { archiveAccount, deleteAccount } from "@/lib/actions/accounts";
 import { isUuid } from "@/lib/actions/helpers";
 import { formatDay, isMonthKey, monthOf } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { getAccounts, getMonthEntries, getPrefs } from "@/lib/data";
+import { getAccounts, getMonthEntries, getPrefs, getToday } from "@/lib/data";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/accounts/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -29,15 +31,13 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/accounts
 }
 
 export default async function AccountPage({ params, searchParams }: PageProps<"/[locale]/accounts/[id]">) {
-  const [{ id }, { m }] = await Promise.all([params, searchParams]);
+  const [{ id }, { m }, today] = await Promise.all([params, searchParams, getToday()]);
   if (!isUuid(id)) notFound();
-  const [locale, prefs, t, accounts] = await Promise.all([getLocale(), getPrefs(), getTranslations(), getAccounts()]);
+  const currentMonth = monthOf(today);
+  const month = isMonthKey(m) && m <= currentMonth ? m : currentMonth;
+  const [locale, prefs, t, accounts, entries] = await Promise.all([getLocale(), getPrefs(), getTranslations(), getAccounts(), getMonthEntries(month, id)]);
   const account = accounts.find((a) => a.id === id);
   if (!account) notFound();
-
-  const currentMonth = monthOf(prefs.today);
-  const month = isMonthKey(m) && m <= currentMonth ? m : currentMonth;
-  const entries = await getMonthEntries(month, id);
 
   const parent = account.parent_id ? accounts.find((a) => a.id === account.parent_id) : undefined;
   const pockets = accounts.filter((a) => a.parent_id === id && !a.archived);
@@ -149,11 +149,13 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
           <SectionTitle id="movements" action={<MonthSwitcher month={month} currentMonth={currentMonth} locale={locale} basePath={`/accounts/${id}`} />}>
             {t("tx.title")}
           </SectionTitle>
-          {entries.length ? (
-            <Ledger entries={entries} accounts={accounts} today={prefs.today} focusAccountId={id} {...money} />
-          ) : (
-            <EmptyState icon={ArrowLeftRight} title={t("accounts.noMovements", { month: monthName })} />
-          )}
+          <Live fallback={<RowsSkeleton />}>
+            {entries.length ? (
+              <Ledger entries={entries} accounts={accounts} today={prefs.today} focusAccountId={id} {...money} />
+            ) : (
+              <EmptyState icon={ArrowLeftRight} title={t("accounts.noMovements", { month: monthName })} />
+            )}
+          </Live>
         </section>
       </div>
 

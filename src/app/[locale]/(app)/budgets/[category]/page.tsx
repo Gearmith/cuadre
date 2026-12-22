@@ -4,13 +4,15 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { BudgetSheetButton } from "@/components/budget-sheet";
 import { Ledger } from "@/components/ledger";
+import { Live } from "@/components/live-nav";
 import { MonthSwitcher } from "@/components/month-switcher";
 import { BackHeader, Figure, Page, SectionTitle } from "@/components/page";
 import { ProgressBar } from "@/components/progress-bar";
+import { FigureSkeleton, RowsSkeleton } from "@/components/skeletons";
 import { EmptyState } from "@/components/states";
 import { NEAR_LIMIT } from "@/lib/budgets";
 import { isValidCategory } from "@/lib/categories";
-import { getAccounts, getBudgets, getMonthEntries, getPrefs } from "@/lib/data";
+import { getAccounts, getBudgets, getMonthEntries, getPrefs, getToday } from "@/lib/data";
 import { formatDay, isMonthKey, monthOf } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 
@@ -21,13 +23,20 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/budgets/
 
 /** Una categoría en un mes: cuánto queda del límite y en qué se gastó. */
 export default async function BudgetCategoryPage({ params, searchParams }: PageProps<"/[locale]/budgets/[category]">) {
-  const [{ category }, { m }] = await Promise.all([params, searchParams]);
+  const [{ category }, { m }, today] = await Promise.all([params, searchParams, getToday()]);
   if (!isValidCategory("expense", category)) notFound();
-  const [locale, prefs, t, accounts, budgets] = await Promise.all([getLocale(), getPrefs(), getTranslations(), getAccounts(), getBudgets()]);
-  const currentMonth = monthOf(prefs.today);
+  const currentMonth = monthOf(today);
   const month = isMonthKey(m) && m <= currentMonth ? m : currentMonth;
   const isCurrentMonth = month === currentMonth;
-  const entries = (await getMonthEntries(month)).filter((e) => e.kind === "tx" && e.type === "expense" && e.category === category);
+  const [locale, prefs, t, accounts, budgets, monthEntries] = await Promise.all([
+    getLocale(),
+    getPrefs(),
+    getTranslations(),
+    getAccounts(),
+    getBudgets(),
+    getMonthEntries(month),
+  ]);
+  const entries = monthEntries.filter((e) => e.kind === "tx" && e.type === "expense" && e.category === category);
 
   const spent = entries.reduce((s, e) => s + e.amount, 0);
   const limit = budgets.find((b) => b.category === category)?.amount ?? null;
@@ -45,24 +54,26 @@ export default async function BudgetCategoryPage({ params, searchParams }: PageP
         <>
           <BackHeader href={{ pathname: "/budgets", query: isCurrentMonth ? {} : { m: month } }} label={t("budgets.back")} title={t(`categories.expense.${category}`)} />
           <div className="mt-4 md:max-w-2xl">
-            <Figure
-              label={
-                <span className={`flex items-center gap-1.5 ${over ? "font-semibold text-danger" : near ? "font-semibold text-warn" : ""}`}>
-                  {over ? <CircleAlert size={19} aria-hidden /> : near ? <TriangleAlert size={19} aria-hidden /> : null}
-                  {t(label)}
-                </span>
-              }
-              value={fmt(limit === null ? spent : Math.abs(left))}
-            />
-            {limit === null ? null : (
-              <>
-                <ProgressBar thick className="mt-3 mb-2.5" percent={percent} label={t("budgets.progress", { percent })} tone={over ? "over" : near ? "warn" : "plain"} />
-                <p className="num flex justify-between gap-3">
-                  <span>{t("budgets.ofLimit", { spent: fmt(spent), limit: fmt(limit) })}</span>
-                  <span>{percent} %</span>
-                </p>
-              </>
-            )}
+            <Live fallback={<FigureSkeleton />}>
+              <Figure
+                label={
+                  <span className={`flex items-center gap-1.5 ${over ? "font-semibold text-danger" : near ? "font-semibold text-warn" : ""}`}>
+                    {over ? <CircleAlert size={19} aria-hidden /> : near ? <TriangleAlert size={19} aria-hidden /> : null}
+                    {t(label)}
+                  </span>
+                }
+                value={fmt(limit === null ? spent : Math.abs(left))}
+              />
+              {limit === null ? null : (
+                <>
+                  <ProgressBar thick className="mt-3 mb-2.5" percent={percent} label={t("budgets.progress", { percent })} tone={over ? "over" : near ? "warn" : "plain"} />
+                  <p className="num flex justify-between gap-3">
+                    <span>{t("budgets.ofLimit", { spent: fmt(spent), limit: fmt(limit) })}</span>
+                    <span>{percent} %</span>
+                  </p>
+                </>
+              )}
+            </Live>
             <div className="mt-4">
               <BudgetSheetButton key={limit} category={category} limit={limit} spent={spent} />
             </div>
@@ -74,11 +85,13 @@ export default async function BudgetCategoryPage({ params, searchParams }: PageP
         <SectionTitle id="movements" action={<MonthSwitcher month={month} currentMonth={currentMonth} locale={locale} basePath={`/budgets/${category}`} />}>
           {t("tx.title")}
         </SectionTitle>
-        {entries.length ? (
-          <Ledger flat byNote entries={entries} accounts={accounts} today={prefs.today} locale={locale} currency={prefs.currency} />
-        ) : (
-          <EmptyState icon={ReceiptText} title={t("budgets.emptyCategory", { month: monthName })} />
-        )}
+        <Live fallback={<RowsSkeleton />}>
+          {entries.length ? (
+            <Ledger flat byNote entries={entries} accounts={accounts} today={prefs.today} locale={locale} currency={prefs.currency} />
+          ) : (
+            <EmptyState icon={ReceiptText} title={t("budgets.emptyCategory", { month: monthName })} />
+          )}
+        </Live>
       </section>
     </Page>
   );
