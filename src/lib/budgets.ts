@@ -46,3 +46,6 @@ export function budgetOverview(txs: { type: TxType; category: string; amount: nu
     spentInLimits: sum(rows.filter((r) => r.limit !== null), (r) => r.spent),
   };
 }
+
+/** Desde este porcentaje del límite se avisa. */
+export const NEAR_LIMIT = 85;

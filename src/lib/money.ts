@@ -6,6 +6,15 @@ export function isCurrency(value: unknown): value is Currency {
   return typeof value === "string" && (CURRENCIES as readonly string[]).includes(value);
 }
 
+/** Símbolo corto de la moneda, como se muestra delante de las cifras. */
+export function currencySymbol(locale: string, currency: string) {
+  return formatMoney(0, locale, currency).replace(/[\d.,\s]/g, "");
+}
+
+export function usesCents(currency: string) {
+  return !NO_CENTS.has(currency);
+}
+
 const formatters = new Map<string, Intl.NumberFormat>();
 
 /** Monedas en las que no se usan centavos en la vida diaria. */
@@ -28,9 +37,9 @@ function getFormatter(locale: string, currency: string, signed: boolean) {
   return f;
 }
 
-/** Formatea una cifra. Con `signed`, añade + / − (el signo menos es tipográfico). */
+/** Formatea una cifra, sin espacio tras el símbolo. Con `signed`, añade + / − (el signo menos es tipográfico). */
 export function formatMoney(value: number, locale: string, currency: string, signed = false) {
-  return getFormatter(locale, currency, signed).format(value).replace("-", "−");
+  return getFormatter(locale, currency, signed).format(value).replace("-", "−").replace(/\s/g, "");
 }
 
 /** Separador decimal del idioma ("," en español, "." en inglés). */
