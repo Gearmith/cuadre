@@ -4,7 +4,17 @@ import { revalidatePath } from "next/cache";
 import { isValidCategory } from "@/lib/categories";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState, TxType } from "@/lib/types";
+import { parseAmount } from "@/lib/money";
+import { getTrm } from "@/lib/trm";
+import { usdToCop } from "@/lib/usd";
 import { isUuid, readAmount, readDate, readLocale, requireUser, str } from "./helpers";
+
+type Client = Awaited<ReturnType<typeof createClient>>;
+
+async function holdsUsd(supabase: Client, accountId: string) {
+  const { data } = await supabase.from("accounts").select("usd_initial_balance").eq("id", accountId).maybeSingle();
+  return data?.usd_initial_balance != null;
+}
 
 export async function saveTransaction(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requireUser();
@@ -27,7 +37,18 @@ export async function saveTransaction(_prev: ActionState, form: FormData): Promi
   if (Object.keys(fieldErrors).length) return { fieldErrors };
 
   const supabase = await createClient();
-  const values = { type, amount, category, note, occurred_on: occurredOn, account_id: accountId };
+  let pesos = amount;
+  let usd: number | null = null;
+  if (str(form, "currency", 3) === "usd" && amount !== null) {
+    if (!(await holdsUsd(supabase, accountId))) return { fieldErrors: { account_id: "errors.usdAccount" } };
+    // Cada compra usa la tasa de su propia fecha, salvo que la persona escriba otra.
+    const rate = parseAmount(str(form, "rate", 32), locale) ?? (await getTrm(occurredOn!));
+    if (rate === null) return { fieldErrors: { rate: "errors.trm" } };
+    usd = amount;
+    pesos = usdToCop(amount, rate);
+    if (pesos >= 1e12) return { fieldErrors: { amount: "errors.amount" } };
+  }
+  const values = { type, amount: pesos, usd_amount: usd, category, note, occurred_on: occurredOn, account_id: accountId };
   const { error } = id
     ? await supabase.from("transactions").update(values).eq("id", id)
     : await supabase.from("transactions").insert(values);
@@ -66,10 +87,21 @@ export async function saveTransfer(_prev: ActionState, form: FormData): Promise<
   if (amount === null) fieldErrors.amount = "errors.amount";
   if (!occurredOn) fieldErrors.occurred_on = "errors.date";
   if (id && !isUuid(id)) return { error: "errors.generic" };
+  // Pago de la deuda en dólares: `amount` son los pesos que salieron y `usd_amount` los dólares que cubrieron.
+  const rawUsd = str(form, "usd_amount", 32);
+  const usd = rawUsd ? parseAmount(rawUsd, locale) : null;
+  if (str(form, "currency", 3) === "usd" && usd === null) fieldErrors.usd_amount = "errors.amount";
   if (Object.keys(fieldErrors).length) return { fieldErrors };
 
   const supabase = await createClient();
-  const values = { from_account_id: from, to_account_id: to, amount, occurred_on: occurredOn, note };
+  if (usd !== null && !(await holdsUsd(supabase, to))) return { fieldErrors: { to_account_id: "errors.usdAccount" } };
+  if (id) {
+    // Al editar no se tocan los dólares; por eso el pago no puede pasar a otra cuenta.
+    const { data: current, error: curErr } = await supabase.from("transfers").select("to_account_id, usd_amount").eq("id", id).single();
+    if (curErr) return { error: "errors.save" };
+    if (current.usd_amount !== null && current.to_account_id !== to) return { fieldErrors: { to_account_id: "errors.usdPayTarget" } };
+  }
+  const values = { from_account_id: from, to_account_id: to, amount, occurred_on: occurredOn, note, ...(usd === null ? {} : { usd_amount: usd }) };
   const { error } = id
     ? await supabase.from("transfers").update(values).eq("id", id)
     : await supabase.from("transfers").insert(values);

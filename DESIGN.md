@@ -57,6 +57,15 @@ Tokens CSS en `src/app/globals.css`. Nunca hex sueltos en componentes.
 - **Meta de un bolsillo:** monto y, si se quiere, fecha. Con fecha se calcula cuánto guardar al mes (lo que falta ÷ meses de calendario). `src/lib/goals.ts`.
 - **Tarjeta de crédito:** cupo, día de corte y día límite de pago (31 = último día del mes). "Por pagar del corte" = lo que se debía el día del corte − lo pagado después. Es un estimado: no conoce las compras a cuotas y la pantalla lo dice. `src/lib/cards.ts`.
 
+## Modelo: tarjetas con dólares
+
+- Una tarjeta puede llevar deuda en pesos y en dólares. Son dos saldos exactos (`balance` y `usd_balance`); nunca se mezclan al guardar.
+- **Compra en dólares:** `usd_amount` es la deuda; `amount`, su valor en pesos con la TRM de la fecha de la compra. Resumen, Presupuesto y promedios usan `amount`. La tasa se puede corregir.
+- **Pago en dólares:** guarda los dólares cubiertos y los pesos que salieron de la cuenta.
+- **Total en pesos:** `fullBalance()` usa la TRM de hoy. En la tarjeta siempre dice "aproximado". Sin tasa, los dólares quedan fuera del total y la pantalla lo avisa.
+- **TRM (`src/lib/trm.ts`):** una por día, de datos.gov.co (Superintendencia Financiera). La fuente a veces responde vacío: sólo se guarda en caché una tasa válida.
+- Los dólares se escriben "US$" (`formatUsd`), nunca "$" solo.
+
 ## Modelo: presupuesto
 
 - Un límite mensual por categoría de gasto, el mismo todos los meses. Los meses anteriores se comparan con los límites de hoy, y la pantalla lo dice.

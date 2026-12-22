@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isKind, isNoteColor } from "@/lib/accounts";
-import { accountHasEntries } from "@/lib/data";
+import { accountHasEntries, accountHasUsd } from "@/lib/data";
 import { parseAmount, parseSignedAmount } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/types";
@@ -44,7 +44,7 @@ export async function saveAccount(_prev: ActionState, form: FormData): Promise<A
     if (raw && value === null) fieldErrors[key] = "errors.amount";
     return value;
   };
-  const extras = { goal_amount: null, goal_date: null, credit_limit: null, statement_day: null, payment_day: null } as Record<string, string | number | null>;
+  const extras = { goal_amount: null, goal_date: null, credit_limit: null, statement_day: null, payment_day: null, usd_initial_balance: null } as Record<string, string | number | null>;
   if (kind === "pocket") {
     extras.goal_amount = optionalAmount("goal_amount");
     if (str(form, "goal_date", 10)) {
@@ -53,6 +53,10 @@ export async function saveAccount(_prev: ActionState, form: FormData): Promise<A
       else if (!str(form, "goal_amount", 32)) fieldErrors.goal_amount = "errors.goalAmount";
     }
   }
+  const hasUsd = kind === "credit" && str(form, "has_usd", 3) === "on";
+  const rawUsd = str(form, "usd_balance", 32);
+  const usdOwed = rawUsd ? parseSignedAmount(rawUsd, locale) : 0;
+  if (hasUsd && usdOwed === null) fieldErrors.usd_balance = "errors.initialBalance";
   if (kind === "credit") {
     extras.credit_limit = optionalAmount("credit_limit");
     const statementDay = readDay(form, "statement_day");
@@ -70,15 +74,21 @@ export async function saveAccount(_prev: ActionState, form: FormData): Promise<A
   // sumando los movimientos ya registrados, el resultado sea exactamente ese.
   const desired = kind === "credit" ? -Math.abs(initial ?? 0) : (initial ?? 0);
   let initialBalance = desired;
+  if (hasUsd) extras.usd_initial_balance = -Math.abs(usdOwed ?? 0);
   if (id) {
     const [{ data: current, error: curErr }, { data: balances, error: balErr }] = await Promise.all([
-      supabase.from("accounts").select("initial_balance").eq("id", id).single(),
+      supabase.from("accounts").select("initial_balance, usd_initial_balance").eq("id", id).single(),
       supabase.rpc("account_balances"),
     ]);
     if (curErr || balErr || !current) return { error: "errors.save" };
-    const row = (balances as { account_id: string; balance: number }[] | null)?.find((b) => b.account_id === id);
+    const row = (balances as { account_id: string; balance: number; usd_balance: number | null }[] | null)?.find((b) => b.account_id === id);
     const movements = row ? Number(row.balance) - Number(current.initial_balance) : 0;
     initialBalance = Math.round((desired - movements) * 100) / 100;
+    if (current.usd_initial_balance !== null) {
+      if (!hasUsd && (await accountHasUsd(id))) return { fieldErrors: { usd_balance: "errors.usdInUse" } };
+      const usdMovements = Number(row?.usd_balance ?? 0) - Number(current.usd_initial_balance);
+      if (hasUsd) extras.usd_initial_balance = Math.round((Number(extras.usd_initial_balance) - usdMovements) * 100) / 100;
+    }
   }
 
   const values = {

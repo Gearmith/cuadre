@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import type { Account } from "@/lib/types";
 import { Rose, Waves } from "./guilloche";
+import { fullBalance } from "@/lib/usd";
 import { useMoney } from "./prefs";
 import { buttonStyles } from "./styles";
 import { QuickActions } from "./tx-sheet";
@@ -48,7 +49,7 @@ export function AccountStack({ groups, withPockets }: { groups: Group[]; withPoc
   return (
     <ul ref={root} className="relative scroll-mt-6 transition-[height] duration-450 ease-[cubic-bezier(.3,1.15,.4,1)]" style={{ height }}>
       {groups.map(({ account, pockets, total }) => {
-        const shown = withPockets ? total : account.balance;
+        const shown = withPockets ? total : fullBalance(account);
         const open = isOpen && account.id === openId;
         const kind = [t(`accounts.kinds.${account.kind}`), pockets.length ? t("accounts.pockets", { count: pockets.length }) : null].filter(Boolean).join(" · ");
         return (
@@ -76,7 +77,7 @@ export function AccountStack({ groups, withPockets }: { groups: Group[]; withPoc
                 </div>
                 <div ref={detail} className="pt-4">
                   <p className="text-ink-soft">{t(account.kind === "credit" ? "accounts.owedToday" : "accounts.available")}</p>
-                  <p className="figure text-[2.5rem] leading-[1.15]">{money(account.kind === "credit" ? Math.max(0, -account.balance) : account.balance)}</p>
+                  <p className="figure text-[2.5rem] leading-[1.15]">{money(account.kind === "credit" ? Math.max(0, -fullBalance(account)) : account.balance)}</p>
                   {pockets.length ? (
                     <ul className="mt-3.5">
                       {pockets.map((p) => (

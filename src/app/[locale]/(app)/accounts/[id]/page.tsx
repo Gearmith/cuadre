@@ -22,6 +22,7 @@ import { archiveAccount, deleteAccount } from "@/lib/actions/accounts";
 import { isUuid } from "@/lib/actions/helpers";
 import { formatDay, isMonthKey, monthOf } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { formatUsd, fullBalance } from "@/lib/usd";
 import { getAccounts, getMonthEntries, getPrefs, getToday } from "@/lib/data";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/accounts/[id]">): Promise<Metadata> {
@@ -42,7 +43,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   const parent = account.parent_id ? accounts.find((a) => a.id === account.parent_id) : undefined;
   const pockets = accounts.filter((a) => a.parent_id === id && !a.archived);
   const inPockets = pockets.reduce((s, p) => s + p.balance, 0);
-  const total = account.balance + inPockets;
+  const total = fullBalance(account) + inPockets;
   const money = { locale, currency: prefs.currency };
   const fmt = (v: number) => formatMoney(v, locale, prefs.currency);
   const monthName = formatDay(`${month}-01`, locale, { month: "long" }).toLowerCase();
@@ -51,6 +52,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   const pct = (v: number) => new Intl.NumberFormat(locale === "es" ? "es-CO" : "en-US", { maximumFractionDigits: 2 }).format(v) + " %";
 
   const isCard = account.kind === "credit";
+  const hasUsd = account.usd_balance !== null;
 
   return (
     <Page
@@ -62,11 +64,16 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
           <div className="mt-4 md:max-w-lg">
             <AccountHero
               account={account}
-              label={t(isCard ? "accounts.owedToday" : pockets.length ? "accounts.balance" : "accounts.available")}
-              amount={fmt(isCard ? Math.max(0, -account.balance) : total)}
+              label={t(isCard ? (hasUsd ? "accounts.owedTotal" : "accounts.owedToday") : pockets.length ? "accounts.balance" : "accounts.available")}
+              amount={fmt(isCard ? Math.max(0, -total) : total)}
             >
               {pockets.length ? (
                 <p className="num mt-2 text-support">{t("accounts.split", { available: fmt(account.balance), pockets: fmt(inPockets) })}</p>
+              ) : null}
+              {hasUsd ? (
+                <p className="num mt-2 text-support">
+                  {t("accounts.usdSplit", { cop: fmt(Math.max(0, -account.balance)), usd: formatUsd(Math.max(0, -(account.usd_balance ?? 0)), locale) })}
+                </p>
               ) : null}
             </AccountHero>
           </div>

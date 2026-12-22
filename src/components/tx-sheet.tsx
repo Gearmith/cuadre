@@ -8,7 +8,9 @@ import { deleteTransaction, deleteTransfer, saveTransaction, saveTransfer } from
 import { CATEGORIES } from "@/lib/categories";
 import { formatDayMonth, shiftDay } from "@/lib/dates";
 import { categoryForNote } from "@/lib/entry-hints";
-import { amountToInput } from "@/lib/money";
+import { typedAmount } from "@/lib/amount-input";
+import { amountToInput, parseAmount } from "@/lib/money";
+import { formatUsd, fullBalance, usdToCop } from "@/lib/usd";
 import type { ActionState, Entry, Transaction, Transfer, TxType } from "@/lib/types";
 import { AccountList, AccountSwatch, orderedAccounts } from "./account-picker";
 import { ConfirmDelete } from "./confirm-delete";
@@ -17,6 +19,7 @@ import { BigAmount, Keypad } from "./keypad";
 import { useMoney, usePrefs, type AccountLite } from "./prefs";
 import { RadioSegments } from "./segmented";
 import { Sheet } from "./sheet";
+import { useTrm } from "./use-trm";
 import { buttonStyles, inputClass, roundButton } from "./styles";
 import { useToast } from "./toast";
 import { FormAlert } from "./ui";
@@ -24,7 +27,7 @@ import { FormAlert } from "./ui";
 type Mode = TxType | "transfer";
 
 /** Valores sugeridos al abrir el formulario (p. ej. "Registrar rendimientos"). */
-export type EntryPreset = { amount?: number; category?: string; note?: string; toAccountId?: string };
+export type EntryPreset = { amount?: number; usd?: boolean; category?: string; note?: string; toAccountId?: string };
 
 type SheetState = {
   session: number;
@@ -142,7 +145,7 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
 
   const [mode, setMode] = useState<Mode>(initial.mode);
   const [step, setStep] = useState<Step>("form");
-  const startAmount = editing?.amount ?? preset?.amount;
+  const startAmount = tx?.usd_amount ?? editing?.amount ?? preset?.amount;
   const [amount, setAmount] = useState(startAmount ? amountToInput(startAmount, locale) : "");
   const [category, setCategory] = useState(tx?.category ?? preset?.category ?? "");
   const [note, setNote] = useState(editing?.note ?? preset?.note ?? "");
@@ -150,11 +153,18 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
   const [accountId, setAccountId] = useState(() => tx?.account_id ?? pick(initial.accountId) ?? pick(readLastAccount()) ?? active[0]?.id ?? "");
   const [from, setFrom] = useState(() => transfer?.from_account_id ?? pick(initial.accountId) ?? active.find((a) => a.id !== preset?.toAccountId)?.id ?? "");
   const [to, setTo] = useState(transfer?.to_account_id ?? preset?.toAccountId ?? "");
+  const [currency, setCurrency] = useState<"cop" | "usd">(tx?.usd_amount || preset?.usd ? "usd" : "cop");
+  // Tasa escrita a mano o guardada con la compra. Al cambiar la fecha vuelve a mandar la TRM de ese día.
+  const [ownRate, setOwnRate] = useState<string | null>(tx?.usd_amount ? amountToInput(tx.amount / tx.usd_amount, locale) : null);
   // La sugerencia por nota nunca cambia una categoría que la persona ya eligió.
   const [suggesting, setSuggesting] = useState(!category);
   // El orden se fija al abrir: que los botones no se muevan bajo el dedo.
   const [fixedHints] = useState(hints);
   const notesId = useId();
+  const canUseUsd = mode !== "transfer" && accounts.find((a) => a.id === accountId)?.usd_balance != null;
+  const isUsd = canUseUsd && currency === "usd";
+  const trm = useTrm(date, isUsd && ownRate === null);
+  const rate = ownRate ?? (trm.rate ? amountToInput(trm.rate, locale) : "");
 
   const [state, formAction, pending] = useActionState(
     (prev: ActionState, form: FormData) => (form.get("mode") === "transfer" ? saveTransfer(prev, form) : saveTransaction(prev, form)),
@@ -207,7 +217,17 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
   const rank = (key: string) => (used.includes(key) ? used.indexOf(key) : used.length);
   const categories = [...CATEGORIES[type]].sort((a, b) => rank(a.key) - rank(b.key));
   const byId = (id: string) => accounts.find((a) => a.id === id);
-  const showRepeats = mode !== "transfer" && !editing && !preset && repeats.length > 0;
+  const pickAccount = (id: string) => {
+    // "25" dólares no son "25" pesos: al pasar a una cuenta sin dólares se escribe de nuevo.
+    if (isUsd && byId(id)?.usd_balance == null) {
+      setCurrency("cop");
+      setAmount("");
+    }
+    setAccountId(id);
+  };
+  const usdValue = parseAmount(amount, locale);
+  const rateValue = parseAmount(rate, locale);
+  const showRepeats = mode !== "transfer" && !isUsd && !editing && !preset && repeats.length > 0;
   const back = () => setStep("form");
 
   const changeMode = (next: Mode) => {
@@ -249,6 +269,12 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
       <input type="hidden" name="note" value={note} />
       {editing ? <input type="hidden" name="id" value={editing.id} /> : null}
       {step === "form" ? null : <input type="hidden" name="amount" value={amount} />}
+      {isUsd ? (
+        <>
+          <input type="hidden" name="currency" value="usd" />
+          <input type="hidden" name="rate" value={rate} />
+        </>
+      ) : null}
       {mode === "transfer" ? (
         <>
           <input type="hidden" name="mode" value="transfer" />
@@ -278,7 +304,22 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
           <div className="-mx-3.5 flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-3.5 py-3">
             <div className="my-auto shrink-0">
               {tx ? <h2 className="text-center font-semibold">{title}</h2> : null}
+              {canUseUsd ? (
+                <div className="mx-auto mb-1 max-w-56">
+                  <RadioSegments
+                    name="currency_pick"
+                    legend={t("tx.currency")}
+                    value={currency}
+                    options={[
+                      { value: "cop", label: t("tx.cop") },
+                      { value: "usd", label: t("tx.usd") },
+                    ]}
+                    onChange={setCurrency}
+                  />
+                </div>
+              ) : null}
               <BigAmount
+                usd={isUsd}
                 label={t("tx.amount")}
                 value={amount}
                 onChange={(v) => {
@@ -287,6 +328,7 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
                 }}
                 error={err("amount")}
               />
+              {isUsd && usdValue && rateValue ? <p className="num text-center text-support text-ink-soft">{t("tx.usdValue", { amount: money(usdToCop(usdValue, rateValue)) })}</p> : null}
             </div>
 
             {showRepeats ? (
@@ -303,6 +345,7 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
                         type="button"
                         onClick={() => {
                           setAmount(amountToInput(r.amount, locale));
+                          setCurrency("cop");
                           setNote(r.note);
                           setCategory(r.category);
                           setSuggesting(false);
@@ -328,7 +371,7 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
                   <button
                     type="button"
                     className={`${buttonStyles.secondary} px-2!`}
-                    onClick={() => openNew(tx.type, tx.account_id ?? undefined, { amount: tx.amount, category: tx.category, note: tx.note ?? "" })}
+                    onClick={() => openNew(tx.type, tx.account_id ?? undefined, { amount: tx.usd_amount ?? tx.amount, usd: tx.usd_amount !== null, category: tx.category, note: tx.note ?? "" })}
                   >
                     <Repeat2 size={19} aria-hidden />
                     {t("tx.repeat")}
@@ -347,6 +390,7 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
               </div>
             ) : null}
 
+            {transfer?.usd_amount ? <p className="shrink-0 text-support text-ink-soft">{t("tx.usdPayment", { amount: formatUsd(transfer.usd_amount, locale) })}</p> : null}
             <div className="shrink-0 rounded-card bg-cell px-3.5">
               {mode === "transfer" ? (
                 <>
@@ -356,6 +400,26 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
               ) : (
                 <AccountRow label={t(mode === "income" ? "tx.toAccount" : "tx.fromAccount")} account={byId(accountId)} error={err("account_id")} onClick={() => setStep("account")} />
               )}
+              {isUsd ? (
+                <label className="flex min-h-[54px] items-center gap-3 border-t border-line py-1.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{t("tx.rate")}</span>
+                    <span className={`block text-detail ${err("rate") || trm.failed ? "font-semibold text-danger" : "text-ink-soft"}`} role={err("rate") ? "alert" : "status"}>
+                      {err("rate") ?? (ownRate !== null ? t("tx.trmOwn") : trm.failed ? t("tx.trmFailed") : trm.rate ? t("tx.trmOf", { date: formatDayMonth(date, locale) }) : t("tx.trmLoading"))}
+                    </span>
+                  </span>
+                  <input
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={rate}
+                    onChange={(e) => {
+                      setOwnRate(typedAmount(e.target.value, locale));
+                      fix("rate");
+                    }}
+                    className={`${inputClass} num w-32! text-right font-semibold`}
+                  />
+                </label>
+              ) : null}
               <div className="flex gap-3.5 border-t border-line">
                 <button type="button" onClick={() => setStep("date")} className="flex min-h-[46px] shrink-0 cursor-pointer items-center gap-2" aria-label={`${t("tx.date")}: ${dateLabel}`}>
                   <CalendarDays size={20} strokeWidth={1.75} aria-hidden />
@@ -404,6 +468,7 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
           </div>
 
           <Keypad
+            usd={isUsd}
             value={amount}
             onChange={(v) => {
               setAmount(v);
@@ -426,7 +491,7 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
               value={step === "account" ? accountId : step === "from" ? from : to}
               disabledId={step === "from" ? to : step === "to" ? from : undefined}
               onPick={(id) => {
-                if (step === "account") setAccountId(id);
+                if (step === "account") pickAccount(id);
                 else if (step === "from") setFrom(id);
                 else setTo(id);
                 fix(step === "account" ? "account_id" : `${step}_account_id`);
@@ -444,6 +509,7 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
             <DateStep
               value={date}
               onPick={(d) => {
+                if (d !== date) setOwnRate(null);
                 setDate(d);
                 fix("occurred_on");
                 back();
@@ -464,7 +530,7 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
             </button>
           </div>
           <div className="mt-6 flex flex-col">
-            <p className="figure text-title font-semibold!">{amount ? money(0).replace("0", amount) : money(0)}</p>
+            <p className="figure text-title font-semibold!">{isUsd ? `US$${amount || "0"}` : amount ? money(0).replace("0", amount) : money(0)}</p>
             <p className="mb-5 text-ink-soft">
               {[mode === "transfer" ? t("tx.transfers") : category ? t(`categories.${type}.${category}`) : "", byId(mode === "transfer" ? from : accountId)?.name].filter(Boolean).join(", ")}
             </p>
@@ -531,7 +597,7 @@ function AccountRow({ label, account, error, divided = false, onClick }: { label
         <span className={`block truncate font-medium ${account ? "" : "text-primary"}`}>{account?.name ?? t("pickAccount")}</span>
         {error ? <span className="block text-detail font-semibold text-danger">{error}</span> : null}
       </span>
-      {account ? <span className="num text-support max-[359px]:hidden">{money(account.balance)}</span> : null}
+      {account ? <span className="num text-support max-[359px]:hidden">{money(fullBalance(account))}</span> : null}
       <ChevronRight size={18} strokeWidth={1.75} className="shrink-0" aria-hidden />
     </button>
   );

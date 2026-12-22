@@ -8,7 +8,7 @@ import { BudgetRow } from "@/components/budget-row";
 import { DebtRow } from "@/components/debt-row";
 import { Ledger } from "@/components/ledger";
 import { Live } from "@/components/live-nav";
-import { SectionTitle } from "@/components/page";
+import { Hint, SectionTitle } from "@/components/page";
 import { ProgressBar } from "@/components/progress-bar";
 import { Bar, RowsSkeleton } from "@/components/skeletons";
 import { EmptyState } from "@/components/states";
@@ -101,6 +101,7 @@ export default async function SummaryPage({ searchParams }: PageProps<"/[locale]
       </div>
 
       <div className="mt-6 flex flex-col gap-7 md:-mx-8 md:mt-0 md:flex-1 md:rounded-[28px] md:bg-bg md:px-8 md:py-7">
+        {totals.missingRate ? <Hint>{t("summary.trmMissing")}</Hint> : null}
         {password === "updated" ? <FormAlert tone="success">{t("summary.passwordUpdated")}</FormAlert> : null}
 
         <div className="grid gap-7 lg:grid-cols-2 lg:gap-9 xl:grid-cols-3">

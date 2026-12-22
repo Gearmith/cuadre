@@ -4,7 +4,10 @@ export type Transaction = {
   id: string;
   type: TxType;
   account_id: string | null;
+  /** En pesos. Si la compra fue en dólares, su valor con la tasa de ese día. */
   amount: number;
+  /** Dólares que quedaron en la deuda en dólares de la tarjeta. */
+  usd_amount: number | null;
   category: string;
   note: string | null;
   occurred_on: string; // YYYY-MM-DD
@@ -31,14 +34,21 @@ export type Account = {
   credit_limit: number | null;
   statement_day: number | null;
   payment_day: number | null;
+  /** Saldo en pesos, sin contar lo que hay en dólares. Para el completo, `fullBalance`. */
   balance: number;
+  /** Tarjetas con deuda en dólares: su saldo en dólares y la tasa de hoy (null si no se pudo consultar). */
+  usd_balance: number | null;
+  usd_rate: number | null;
 };
 
 export type Transfer = {
   id: string;
   from_account_id: string;
   to_account_id: string;
+  /** Pesos que salieron. */
   amount: number;
+  /** Dólares de deuda que cubrió el pago. */
+  usd_amount: number | null;
   occurred_on: string;
   note: string | null;
   created_at: string;

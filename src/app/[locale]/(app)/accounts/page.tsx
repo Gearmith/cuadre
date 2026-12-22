@@ -11,6 +11,7 @@ import { Link } from "@/i18n/navigation";
 import { groupAccounts } from "@/lib/accounts";
 import { getAccounts, getPrefs } from "@/lib/data";
 import { formatMoney } from "@/lib/money";
+import { fullBalance } from "@/lib/usd";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("accounts");
@@ -80,7 +81,7 @@ export default async function AccountsPage({ searchParams }: PageProps<"/[locale
               <li key={a.id} className="border-t border-line">
                 <Link href={`/accounts/${a.id}`} className="flex min-h-14 items-center justify-between gap-3">
                   <span className="truncate">{a.name}</span>
-                  <span className="num text-ink-soft">{fmt(a.balance)}</span>
+                  <span className="num text-ink-soft">{fmt(fullBalance(a))}</span>
                 </Link>
               </li>
             ))}

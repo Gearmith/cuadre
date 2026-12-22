@@ -73,7 +73,7 @@ export function matchEntries(entries: Entry[], f: EntryFilters, names: EntryName
     if (f.accountId && !accountIds.includes(f.accountId)) return false;
     if (!words.length) return true;
     const text = normalizeText([e.note ?? "", isTx ? names.category(e.type, e.category) : "", ...accountIds.map(names.account)].join(" "));
-    const amount = String(e.amount).replace(".", "");
-    return words.every((w) => text.includes(w) || (/^\$?[\d.,]+$/.test(w) && w.replace(/\D/g, "") === amount));
+    const amounts = [e.amount, e.usd_amount ?? e.amount].map((v) => String(v).replace(".", ""));
+    return words.every((w) => text.includes(w) || (/^\$?[\d.,]+$/.test(w) && amounts.includes(w.replace(/\D/g, ""))));
   });
 }

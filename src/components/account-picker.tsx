@@ -3,6 +3,7 @@
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { AccountLite } from "./prefs";
+import { fullBalance } from "@/lib/usd";
 import { useMoney } from "./prefs";
 
 /** Lista ordenada: cada cuenta seguida de sus bolsillos. Oculta las archivadas salvo `keepId`. */
@@ -48,7 +49,7 @@ export function AccountList({ accounts, value, disabledId, onPick }: { accounts:
                   {disabled ? t("tx.pickedOther") : parent ? t("accounts.pocketIn", { account: parent.name }) : t(`accounts.kinds.${a.kind}`)}
                 </span>
               </span>
-              <span className="num text-support">{money(a.balance)}</span>
+              <span className="num text-support">{money(fullBalance(a))}</span>
               <span className="w-5 shrink-0 text-primary">{selected ? <Check size={20} strokeWidth={2.4} aria-hidden /> : null}</span>
             </button>
           </li>

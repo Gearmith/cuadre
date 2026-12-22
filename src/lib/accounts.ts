@@ -1,5 +1,6 @@
 import type { EntryNames } from "./entry-search";
 import type { Account, AccountKind, NoteColor } from "./types";
+import { fullBalance } from "./usd";
 
 export const ACCOUNT_KINDS: AccountKind[] = ["bank", "cash", "credit", "pocket"];
 export const NOTE_COLORS: NoteColor[] = ["green", "blue", "purple", "red", "gold", "slate"];
@@ -24,7 +25,7 @@ export function groupAccounts(accounts: Account[]) {
   }
   return roots.map((root) => {
     const children = pockets.get(root.id) ?? [];
-    const total = root.balance + children.reduce((s, c) => s + c.balance, 0);
+    const total = fullBalance(root) + children.reduce((s, c) => s + c.balance, 0);
     return { account: root, pockets: children, total };
   });
 }

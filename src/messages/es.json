@@ -81,7 +81,8 @@
     "owedToYou": "Te deben {amount}",
     "seeAllAccounts": "Ver todas",
     "pastMonthEven": "Ese mes entró lo mismo que salió.",
-    "includePockets": "Incluir bolsillos"
+    "includePockets": "Incluir bolsillos",
+    "trmMissing": "No pudimos consultar la TRM de hoy. El total no incluye tu deuda en dólares."
   },
   "month": {
     "prev": "Mes anterior",
@@ -172,7 +173,17 @@
     "whereFrom": "¿De dónde sale?",
     "whereTo": "¿A dónde entra?",
     "futureHint": "Los días que aún no llegan no se pueden elegir.",
-    "account": "Cuenta"
+    "account": "Cuenta",
+    "currency": "Moneda",
+    "cop": "Pesos",
+    "usd": "Dólares",
+    "rate": "Pesos por dólar",
+    "trmOf": "TRM del {date}",
+    "trmOwn": "Tasa usada en esta compra",
+    "trmLoading": "Consultando la TRM…",
+    "trmFailed": "No pudimos consultar la TRM. Escríbela tú.",
+    "usdValue": "Son {amount}",
+    "usdPayment": "Este pago cubrió {amount} de la deuda en dólares. Para cambiar los dólares, elimínalo y regístralo de nuevo."
   },
   "categories": {
     "expense": {
@@ -325,7 +336,11 @@
     "interestPart": "Escribe un número, por ejemplo 35.000 o 0.",
     "interestTooBig": "Los intereses no pueden ser más que el abono.",
     "goalAmount": "Escribe cuánto quieres juntar.",
-    "day": "Escribe un día del 1 al 31. Se necesitan el corte y el pago."
+    "day": "Escribe un día del 1 al 31. Se necesitan el corte y el pago.",
+    "trm": "No pudimos consultar la TRM. Escribe cuántos pesos vale un dólar.",
+    "usdInUse": "Esta tarjeta tiene movimientos en dólares. Para quitarlos, elimina primero esos movimientos.",
+    "usdAccount": "Esta cuenta no maneja dólares.",
+    "usdPayTarget": "Este pago cubrió dólares de otra tarjeta. Elimínalo y regístralo de nuevo."
   },
   "toast": {
     "expenseSaved": "Gasto guardado",
@@ -476,7 +491,23 @@
     "payAmount": "Pagar {amount}",
     "notEnough": "No alcanza, hay {amount}",
     "availableAmount": "Disponible {amount}",
-    "withPockets": "Con bolsillos"
+    "withPockets": "Con bolsillos",
+    "usdToggle": "También tiene deuda en dólares",
+    "usdToggleHint": "Lleva los dólares aparte, como en el extracto.",
+    "usdInitial": "Lo que debes hoy en dólares",
+    "usdOwed": "En dólares",
+    "copOwed": "En pesos",
+    "owedTotal": "Debes hoy, aproximado",
+    "usdSplit": "{cop} en pesos y {usd} en dólares",
+    "trmToday": "Dólares a la TRM de hoy: {rate}",
+    "trmMissing": "No pudimos consultar la TRM de hoy. El total no incluye los dólares.",
+    "usdApprox": "Aprox. {amount}",
+    "payCop": "Pagar pesos",
+    "payUsd": "Pagar dólares",
+    "usdCovered": "Dólares que pagas",
+    "copPaid": "Pesos que salen de tu cuenta",
+    "copPaidHint": "Calculado con la TRM de hoy. Cámbialo por lo que cobró tu banco.",
+    "copPaidEmpty": "Escribe los pesos que cobró tu banco."
   },
   "planner": {
     "title": "Proyección",
@@ -510,7 +541,8 @@
     "toAccount": "Entra a",
     "currency": "Moneda",
     "note": "Nota",
-    "file": "cuadre-movimientos"
+    "file": "cuadre-movimientos",
+    "usd": "Dólares"
   },
   "budgets": {
     "title": "Presupuesto",

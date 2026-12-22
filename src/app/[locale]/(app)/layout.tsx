@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: LayoutProps<"/[locale]">) 
   const [user, locale, prefs, cookieStore, t] = await Promise.all([getUser(), getLocale(), getPrefs(), cookies(), getTranslations("nav")]);
   if (!user) redirect({ href: "/login", locale });
   const [allAccounts, hints] = await Promise.all([getAccounts(), getEntryHints()]);
-  const accounts = allAccounts.map(({ id, name, kind, parent_id, color, archived, balance }) => ({ id, name, kind, parent_id, color, archived, balance }));
+  const accounts = allAccounts.map(({ id, name, kind, parent_id, color, archived, balance, usd_balance, usd_rate }) => ({ id, name, kind, parent_id, color, archived, balance, usd_balance, usd_rate }));
 
   return (
     <PrefsProvider value={{ locale, currency: prefs.currency, today: prefs.today, accounts, hints }}>
