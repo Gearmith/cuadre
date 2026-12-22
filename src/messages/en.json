@@ -499,7 +499,7 @@
     "copOwed": "In pesos",
     "owedTotal": "You owe today, approximately",
     "usdSplit": "{cop} in pesos and {usd} in dollars",
-    "trmToday": "Dollars at today's TRM: {rate}",
+    "trmToday": "Dollars at today's rate: {rate}",
     "trmMissing": "We couldn't get today's TRM. The total leaves the dollars out.",
     "usdApprox": "About {amount}",
     "payCop": "Pay pesos",
@@ -507,7 +507,8 @@
     "usdCovered": "Dollars you are paying",
     "copPaid": "Pesos leaving your account",
     "copPaidHint": "Worked out with today's TRM. Change it to what your bank charged.",
-    "copPaidEmpty": "Enter the pesos your bank charged."
+    "copPaidEmpty": "Enter the pesos your bank charged.",
+    "owedNoUsd": "You owe today, not counting dollars"
   },
   "planner": {
     "title": "Projection",

@@ -30,3 +30,10 @@ export function trmFor(rows: TrmRow[], date: string): number | null {
   const value = Number(rows.find((r) => r.vigenciadesde.slice(0, 10) <= date)?.valor);
   return Number.isFinite(value) && value > 0 ? value : null;
 }
+
+/** Tasa en la respuesta del servicio de la Superintendencia Financiera. */
+export function trmFromXml(xml: string): number | null {
+  if (!/<success>true<\/success>/.test(xml)) return null;
+  const value = Number(/<value>([\d.]+)<\/value>/.exec(xml)?.[1]);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}

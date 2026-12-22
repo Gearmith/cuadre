@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cardDeltas, cardStatement } from "@/lib/cards";
 import type { Entry } from "@/lib/types";
-import { formatUsd, fullBalance, missingRate, trmFor, usdToCop } from "@/lib/usd";
+import { formatUsd, fullBalance, missingRate, trmFor, trmFromXml, usdToCop } from "@/lib/usd";
 
 test("dollars are never shown with the peso symbol", () => {
   assert.equal(formatUsd(-1234.5, "es"), "−US$1.234,50");
@@ -41,4 +41,11 @@ test("each movement counts in one currency only", () => {
   assert.deepEqual(usd.map((d) => d.delta), [-10, 2, 50]);
   // Owes US$58 today; US$100 were on the statement and US$52 are already paid.
   assert.deepEqual(cardStatement(-58, usd), { atCut: 100, toPay: 48, newCharges: 10 });
+});
+
+test("official service: reads the rate, and nothing from a failed answer", () => {
+  assert.equal(trmFromXml("<return><unit>COP</unit><value>3405.82</value><success>true</success></return>"), 3405.82);
+  assert.equal(trmFromXml("<return><value>0</value><success>false</success></return>"), null);
+  assert.equal(trmFromXml("<return><success>true</success></return>"), null);
+  assert.equal(trmFromXml("<html>Service unavailable</html>"), null);
 });

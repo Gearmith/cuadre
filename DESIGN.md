@@ -63,7 +63,7 @@ Tokens CSS en `src/app/globals.css`. Nunca hex sueltos en componentes.
 - **Compra en dólares:** `usd_amount` es la deuda; `amount`, su valor en pesos con la TRM de la fecha de la compra. Resumen, Presupuesto y promedios usan `amount`. La tasa se puede corregir.
 - **Pago en dólares:** guarda los dólares cubiertos y los pesos que salieron de la cuenta.
 - **Total en pesos:** `fullBalance()` usa la TRM de hoy. En la tarjeta siempre dice "aproximado". Sin tasa, los dólares quedan fuera del total y la pantalla lo avisa.
-- **TRM (`src/lib/trm.ts`):** una por día, de datos.gov.co (Superintendencia Financiera). La fuente a veces responde vacío: sólo se guarda en caché una tasa válida.
+- **TRM (`src/lib/trm.ts`):** una por día. Se piden a la vez el servicio de la Superintendencia Financiera y datos.gov.co (lento e irregular) y vale la primera respuesta. Sólo se guarda en caché una tasa válida. Si ambas fallan, la deuda de hoy usa una tasa de mercado; una compra, nunca.
 - Los dólares se escriben "US$" (`formatUsd`), nunca "$" solo.
 
 ## Modelo: presupuesto
