@@ -82,6 +82,16 @@ Trama: ondas sinusoidales finas (1px, 12–18% de opacidad) + una roseta guilloc
 - En el Resumen, cada billete muestra por defecto lo **disponible** (sin bolsillos). El botón "Incluir bolsillos" (chip con alcancía, `aria-pressed`) cambia a la cuenta más sus bolsillos. Componente `src/components/accounts-view.tsx`.
 - **Mover plata** entre cuentas no es gasto ni ingreso: no cambia el total ni el balance del día/mes.
 
+- **Meta de un bolsillo:** monto y, si se quiere, fecha. Con fecha se calcula cuánto guardar al mes (lo que falta ÷ meses de calendario). `src/lib/goals.ts`.
+- **Tarjeta de crédito:** cupo, día de corte y día límite de pago (31 = último día del mes). "Por pagar del corte" = lo que se debía el día del corte − lo pagado después. Es un estimado: no conoce las compras a cuotas y la pantalla lo dice. `src/lib/cards.ts`.
+
+## Modelo: presupuesto
+
+- Un límite mensual por categoría de gasto, el mismo todos los meses. Los meses anteriores se comparan con los límites de hoy, y la pantalla lo dice.
+- "Te quedan" sólo cuenta el gasto de categorías con límite. Lo demás se muestra en "Sin límite".
+- Avisos: desde 85% del límite en `--warn`; al pasarse, en `--expense`. El texto siempre dice cuánto queda o cuánto se pasó.
+- En celular se abre desde "¿En qué se me va?" del Resumen; en escritorio está en el menú lateral.
+
 ## Modelo: intereses
 
 - Tasas en porcentaje. Deudas: E.A. (anual efectiva) o M.V. (mensual). Cuentas y cajitas: siempre E.A.
@@ -98,7 +108,9 @@ Trama: ondas sinusoidales finas (1px, 12–18% de opacidad) + una roseta guilloc
 - **Banknote:** billete con trama, roseta, rótulo (nombre en mayúsculas), cifra grande, detalle abajo (tipo, bolsillos).
 - **Ledger:** grupos por día; cabecera con fecha y neto del día; filas con ícono de categoría, categoría + cuenta/nota, monto con signo. Movimientos entre cuentas: ícono de flechas, "Bancolombia → Nu", monto en tinta neutra. La ruta ocupa hasta 2 líneas (nombres largos) y nunca ensancha la pantalla: la lista y las columnas que la contienen llevan `min-w-0` / `minmax(0, …)`.
 - **Diálogos:** nunca deben desplazarse de lado. `fieldset` con `min-inline-size: 0`, campos de fecha sin apariencia nativa (Safari en iPhone los ensancha) y grillas con `grid-cols-1` en celular.
-- **Diálogo de movimiento:** selector Gasto / Ingreso / Mover; monto grande; cuenta (chips con el color de cada billete); categoría; fecha; nota.
+- **Diálogo de movimiento:** selector Gasto / Ingreso / Mover; monto grande (recibe el foco); frecuentes para repetir con un toque; nota; categoría (las más usadas primero); cuenta (chips con el color de cada billete); fecha. La nota sugiere la categoría usada la última vez, y nunca cambia una que la persona ya eligió.
+- **Buscador de movimientos:** todo vive en la URL. Los filtros van plegados y muestran los que están activos. El CSV descarga lo mismo que se está viendo, sin el tope de 300 filas.
+- **ProgressBar:** barra única para presupuesto, metas y cupo. Siempre acompañada de texto.
 - **Estados:** vacío (qué hacer), carga (esqueletos con forma), error (qué pasó + reintentar). Sin cuentas: invitación a crear las primeras con atajos (Bancolombia, Nu, Efectivo, Tarjeta).
 
 ## Ícono de la app
