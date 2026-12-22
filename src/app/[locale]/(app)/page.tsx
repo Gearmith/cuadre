@@ -1,9 +1,8 @@
 import { ArrowLeftRight, ChartPie, ChevronRight, HandCoins, TrendingUp, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import { MiniCard } from "@/components/account-card";
 import { AccountSheetButton, StarterAccounts } from "@/components/account-sheet";
-import { AccountStack } from "@/components/account-stack";
+import { AccountsView } from "@/components/accounts-view";
 import { BalanceHero } from "@/components/balance-hero";
 import { BudgetRow } from "@/components/budget-row";
 import { DebtRow } from "@/components/debt-row";
@@ -101,20 +100,7 @@ export default async function SummaryPage({ searchParams }: PageProps<"/[locale]
               {t("summary.accounts")}
             </SectionTitle>
             {groups.length ? (
-              <>
-                <ul className="scroll-x -mx-5 flex gap-2.5 px-5 pt-1 pb-3 md:hidden">
-                  {groups.map(({ account, total }) => (
-                    <li key={account.id} className="shrink-0">
-                      <Link href={`/accounts/${account.id}`} className="block rounded-2xl active:brightness-90">
-                        <MiniCard account={account} amount={fmt(total)} />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-2 hidden md:block">
-                  <AccountStack groups={groups} />
-                </div>
-              </>
+              <AccountsView carousel groups={groups} />
             ) : (
               <div className="rounded-cell bg-cell p-5">
                 <p className="font-semibold">{t("accounts.emptyTitle")}</p>

@@ -80,7 +80,8 @@
     "youOwe": "You owe {amount}",
     "owedToYou": "You are owed {amount}",
     "seeAllAccounts": "See all",
-    "pastMonthEven": "That month, as much came in as went out."
+    "pastMonthEven": "That month, as much came in as went out.",
+    "includePockets": "Include pockets"
   },
   "month": {
     "prev": "Previous month",
@@ -474,7 +475,8 @@
     "payOther": "Another amount",
     "payAmount": "Pay {amount}",
     "notEnough": "Not enough, it has {amount}",
-    "availableAmount": "Available {amount}"
+    "availableAmount": "Available {amount}",
+    "withPockets": "With pockets"
   },
   "planner": {
     "title": "Projection",

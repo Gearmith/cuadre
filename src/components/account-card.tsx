@@ -3,12 +3,15 @@ import type { Account } from "@/lib/types";
 import { Rose } from "./guilloche";
 
 /** Tarjeta pequeña del Resumen. */
-export function MiniCard({ account, amount }: { account: Pick<Account, "name" | "color">; amount: string }) {
+export function MiniCard({ account, amount, caption }: { account: Pick<Account, "name" | "color">; amount: string; caption?: string }) {
   return (
     <span className={`card-${account.color} surface-card relative flex h-[104px] w-[164px] flex-col justify-between overflow-hidden rounded-2xl px-3.5 py-3 shadow-card`}>
       <Rose className="absolute top-2.5 right-2.5 size-10" />
       <span className="max-w-[98px] truncate text-support font-medium">{account.name}</span>
-      <span className={`num font-semibold tracking-[-0.03em] ${amount.length > 12 ? "text-body" : "text-[1.25rem]"}`}>{amount}</span>
+      <span>
+        {caption ? <span className="block text-detail">{caption}</span> : null}
+        <span className={`num block font-semibold tracking-[-0.03em] ${amount.length > 12 ? "text-body" : "text-[1.25rem]"}`}>{amount}</span>
+      </span>
     </span>
   );
 }

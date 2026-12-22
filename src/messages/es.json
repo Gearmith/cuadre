@@ -80,7 +80,8 @@
     "youOwe": "Debes {amount}",
     "owedToYou": "Te deben {amount}",
     "seeAllAccounts": "Ver todas",
-    "pastMonthEven": "Ese mes entró lo mismo que salió."
+    "pastMonthEven": "Ese mes entró lo mismo que salió.",
+    "includePockets": "Incluir bolsillos"
   },
   "month": {
     "prev": "Mes anterior",
@@ -474,7 +475,8 @@
     "payOther": "Otro monto",
     "payAmount": "Pagar {amount}",
     "notEnough": "No alcanza, hay {amount}",
-    "availableAmount": "Disponible {amount}"
+    "availableAmount": "Disponible {amount}",
+    "withPockets": "Con bolsillos"
   },
   "planner": {
     "title": "Proyección",

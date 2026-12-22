@@ -13,10 +13,10 @@ const CARD = 220;
 const STRIP = 56;
 const GAP = 24;
 
-type Group = { account: Account; pockets: Account[]; total: number };
+export type Group = { account: Account; pockets: Account[]; total: number };
 
 /** Pila de tarjetas. Al tocar una sube, se abre con lo disponible y sus bolsillos, y las demás quedan debajo. */
-export function AccountStack({ groups }: { groups: Group[] }) {
+export function AccountStack({ groups, withPockets }: { groups: Group[]; withPockets: boolean }) {
   const t = useTranslations();
   const money = useMoney();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -48,6 +48,7 @@ export function AccountStack({ groups }: { groups: Group[] }) {
   return (
     <ul ref={root} className="relative scroll-mt-6 transition-[height] duration-450 ease-[cubic-bezier(.3,1.15,.4,1)]" style={{ height }}>
       {groups.map(({ account, pockets, total }) => {
+        const shown = withPockets ? total : account.balance;
         const open = isOpen && account.id === openId;
         const kind = [t(`accounts.kinds.${account.kind}`), pockets.length ? t("accounts.pockets", { count: pockets.length }) : null].filter(Boolean).join(" · ");
         return (
@@ -55,7 +56,7 @@ export function AccountStack({ groups }: { groups: Group[] }) {
             <button
               type="button"
               aria-expanded={open}
-              aria-label={`${account.name}, ${money(total)}`}
+              aria-label={`${account.name}, ${money(shown)}`}
               onClick={() => toggle(account.id)}
               className={`card-${account.color} surface-card relative block w-full cursor-pointer overflow-hidden rounded-card text-left shadow-[inset_0_1px_0_rgb(255_255_255/.45),inset_0_0_0_.5px_rgb(255_255_255/.3),0_-4px_16px_rgb(0_0_0/.16)] active:brightness-90`}
               style={{ height: CARD }}
@@ -64,7 +65,7 @@ export function AccountStack({ groups }: { groups: Group[] }) {
               <Rose className="absolute top-14 right-3.5 size-[92px]" />
               <span className="absolute inset-x-[18px] top-[15px] flex justify-between gap-3.5 font-semibold">
                 <span className={open ? "min-w-0 break-words" : "min-w-0 truncate"}>{account.name}</span>
-                <span className="num shrink-0">{money(total)}</span>
+                <span className="num shrink-0">{money(shown)}</span>
               </span>
               {open ? null : <span className="absolute bottom-4 left-[18px] text-support">{kind}</span>}
             </button>

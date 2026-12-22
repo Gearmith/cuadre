@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { AccountSwatch } from "@/components/account-picker";
 import { AccountSheetButton, StarterAccounts } from "@/components/account-sheet";
-import { AccountStack } from "@/components/account-stack";
+import { AccountsView } from "@/components/accounts-view";
 import { GoalProgress } from "@/components/goal-progress";
 import { Page, PageTitle, SectionTitle } from "@/components/page";
 import { FormAlert } from "@/components/ui";
@@ -32,7 +32,7 @@ export default async function AccountsPage({ searchParams }: PageProps<"/[locale
       {active.length ? (
         <div className="grid gap-7 lg:grid-cols-2 lg:gap-10">
           <section aria-label={t("accounts.title")} className="min-w-0">
-            <AccountStack groups={active} />
+            <AccountsView groups={active} />
           </section>
           {pockets.length ? (
             <section aria-labelledby="pockets" className="min-w-0">
