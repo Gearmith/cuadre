@@ -1,81 +1,59 @@
 "use client";
 
-import { KIND_ICONS } from "@/lib/accounts";
+import { Check } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { AccountLite } from "./prefs";
-
-/** Nombre corto con su cuenta madre: "Nu › Viaje". */
-export function liteLabel(a: AccountLite, all: AccountLite[]) {
-  const parent = a.parent_id ? all.find((p) => p.id === a.parent_id) : undefined;
-  return parent ? `${parent.name} › ${a.name}` : a.name;
-}
+import { useMoney } from "./prefs";
 
 /** Lista ordenada: cada cuenta seguida de sus bolsillos. Oculta las archivadas salvo `keepId`. */
 export function orderedAccounts(all: AccountLite[], keepId?: string | null) {
   const visible = all.filter((a) => !a.archived || a.id === keepId);
-  const roots = visible.filter((a) => !a.parent_id);
+  const roots = visible.filter((a) => !a.parent_id || !visible.some((p) => p.id === a.parent_id));
   return roots.flatMap((r) => [r, ...visible.filter((a) => a.parent_id === r.id)]);
 }
 
-/** Chips de cuentas con el color de su billete. */
-export function AccountPicker({
-  name,
-  legend,
-  value,
-  onChange,
-  accounts,
-  error,
-  disabledId,
-}: {
-  name: string;
-  legend: string;
-  value: string;
-  onChange: (id: string) => void;
-  accounts: AccountLite[];
-  error?: string;
-  disabledId?: string;
-}) {
-  const errId = `${name}-err`;
+/** Muestra del color de la cuenta. Los bolsillos son redondeados. */
+export function AccountSwatch({ account }: { account: Pick<AccountLite, "color" | "kind"> }) {
   return (
-    <fieldset aria-describedby={error ? errId : undefined}>
-      <legend className="mb-1.5 text-sm font-semibold">{legend}</legend>
-      <div className="flex flex-wrap gap-2">
-        {orderedAccounts(accounts, value).map((a) => {
-          const Icon = KIND_ICONS[a.kind];
-          const selected = value === a.id;
-          const disabled = disabledId === a.id;
-          return (
-            <label
-              key={a.id}
-              className={`note-${a.color} flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-sm font-semibold transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold ${
-                disabled
-                  ? "cursor-not-allowed border-line text-ink-soft opacity-50"
-                  : selected
-                    ? "cursor-pointer border-transparent bg-note-bg text-note-ink"
-                    : "cursor-pointer border-line bg-surface text-ink hover:bg-surface-2"
-              }`}
+    <span
+      className={`card-${account.color} surface-card h-6 w-[34px] shrink-0 shadow-[inset_0_0_0_.5px_rgb(255_255_255/.4)] ${account.kind === "pocket" ? "rounded-xl" : "rounded-md"}`}
+      aria-hidden
+    />
+  );
+}
+
+/** Lista para elegir cuenta o bolsillo, con su saldo. */
+export function AccountList({ accounts, value, disabledId, onPick }: { accounts: AccountLite[]; value: string; disabledId?: string; onPick: (id: string) => void }) {
+  const t = useTranslations();
+  const money = useMoney();
+  return (
+    <ul>
+      {orderedAccounts(accounts, value).map((a) => {
+        const selected = a.id === value;
+        const disabled = a.id === disabledId;
+        const parent = a.parent_id ? accounts.find((p) => p.id === a.parent_id) : undefined;
+        return (
+          <li key={a.id} className="border-t border-line">
+            <button
+              type="button"
+              disabled={disabled}
+              aria-pressed={selected}
+              onClick={() => onPick(a.id)}
+              className={`flex min-h-[58px] w-full cursor-pointer items-center gap-3 rounded-lg py-2 text-left hover:bg-cell disabled:cursor-default disabled:hover:bg-transparent ${parent ? "pl-6" : ""}`}
             >
-              <input
-                type="radio"
-                name={name}
-                value={a.id}
-                checked={selected}
-                disabled={disabled}
-                onChange={() => onChange(a.id)}
-                className="sr-only"
-              />
-              <span className={`flex size-5 items-center justify-center rounded-full ${selected ? "text-note-accent" : "bg-note-bg text-note-accent"}`} aria-hidden>
-                <Icon size={13} strokeWidth={2} />
+              <AccountSwatch account={a} />
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium break-words">{a.name}</span>
+                <span className="block text-detail text-ink-soft">
+                  {disabled ? t("tx.pickedOther") : parent ? t("accounts.pocketIn", { account: parent.name }) : t(`accounts.kinds.${a.kind}`)}
+                </span>
               </span>
-              {liteLabel(a, accounts)}
-            </label>
-          );
-        })}
-      </div>
-      {error ? (
-        <p id={errId} className="mt-2 text-sm text-danger">
-          {error}
-        </p>
-      ) : null}
-    </fieldset>
+              <span className="num text-support">{money(a.balance)}</span>
+              <span className="w-5 shrink-0 text-primary">{selected ? <Check size={20} strokeWidth={2.4} aria-hidden /> : null}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

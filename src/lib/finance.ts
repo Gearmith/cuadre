@@ -45,6 +45,16 @@ export function payoffPlan(balance: number, ratePct: number, period: RatePeriod,
   return { months, totalInterest, nextInterest, minPayment: nextInterest };
 }
 
+/** Saldo al inicio de cada mes hasta terminar de pagar. Vacío si la cuota no cubre los intereses. */
+export function payoffBalances(balance: number, ratePct: number, period: RatePeriod, payment: number): number[] {
+  const { months } = payoffPlan(balance, ratePct, period, payment);
+  if (months === null) return [];
+  const i = monthlyRate(ratePct, period);
+  const out: number[] = [];
+  for (let b = balance; out.length < months; b = b * (1 + i) - payment) out.push(b);
+  return out;
+}
+
 /** Cuota fija para pagar `balance` en `months` cuotas. */
 export function paymentFor(balance: number, ratePct: number, period: RatePeriod, months: number): number {
   const i = monthlyRate(ratePct, period);

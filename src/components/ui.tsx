@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { CircleAlert, CircleCheck, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { useFormStatus } from "react-dom";
@@ -23,18 +23,19 @@ export function Field({
   const errId = `${id}-err`;
   const describedBy = [error ? errId : null, hint ? hintId : null].filter(Boolean).join(" ") || undefined;
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-semibold text-ink">
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="font-semibold">
         {label}
       </label>
       {children({ id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })}
       {error ? (
-        <p id={errId} className="text-sm text-danger">
+        <p id={errId} className="flex gap-1.5 text-support font-semibold text-danger">
+          <CircleAlert size={18} className="mt-px shrink-0" aria-hidden />
           {error}
         </p>
       ) : null}
       {hint ? (
-        <p id={hintId} className="text-sm text-ink-soft">
+        <p id={hintId} className="text-detail text-ink-soft">
           {hint}
         </p>
       ) : null}
@@ -51,7 +52,7 @@ export function PasswordInput(props: ComponentProps<"input">) {
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
-        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-field text-ink-soft hover:text-ink"
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-field text-ink-soft hover:text-ink"
         aria-label={visible ? t("hidePassword") : t("showPassword")}
         aria-pressed={visible}
       >
@@ -77,7 +78,7 @@ export function SubmitButton({
     <button type="submit" disabled={pending} className={`${buttonStyles[variant]} ${className}`} aria-busy={pending || undefined}>
       {pending ? (
         <>
-          <LoaderCircle size={18} className="animate-spin" aria-hidden />
+          <LoaderCircle size={21} className="animate-spin" aria-hidden />
           {pendingLabel}
         </>
       ) : (
@@ -91,11 +92,12 @@ export function FormAlert({ tone, children }: { tone: "error" | "success"; child
   return (
     <p
       role={tone === "error" ? "alert" : "status"}
-      className={`rounded-field px-3 py-2.5 text-sm ${
-        tone === "error" ? "bg-expense-tint text-danger" : "bg-income-tint text-income"
+      className={`flex items-center gap-2.5 rounded-2xl px-3.5 py-3 text-support font-semibold ${
+        tone === "error" ? "bg-danger-tint text-danger" : "bg-ok-tint text-income"
       }`}
     >
-      {children}
+      {tone === "error" ? <CircleAlert size={20} className="shrink-0" aria-hidden /> : <CircleCheck size={20} className="shrink-0" aria-hidden />}
+      <span>{children}</span>
     </p>
   );
 }

@@ -1,23 +1,25 @@
 "use client";
 
-import { ArrowLeftRight, Plus, Repeat2 } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, LoaderCircle, Pencil, Plus, Repeat2, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import {
-  createContext, use, useActionState, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode,
-} from "react";
+import { createContext, use, useActionState, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, usePathname } from "@/i18n/navigation";
 import { deleteTransaction, deleteTransfer, saveTransaction, saveTransfer } from "@/lib/actions/transactions";
 import { CATEGORIES } from "@/lib/categories";
+import { formatDayMonth, shiftDay } from "@/lib/dates";
 import { categoryForNote } from "@/lib/entry-hints";
-import { amountToInput, parseAmount } from "@/lib/money";
-import type { Entry, Transaction, Transfer, TxType } from "@/lib/types";
-import { AccountPicker, orderedAccounts } from "./account-picker";
+import { amountToInput } from "@/lib/money";
+import type { ActionState, Entry, Transaction, Transfer, TxType } from "@/lib/types";
+import { AccountList, AccountSwatch, orderedAccounts } from "./account-picker";
 import { ConfirmDelete } from "./confirm-delete";
-import { usePrefs, useMoney } from "./prefs";
+import { DateStep } from "./date-step";
+import { BigAmount, Keypad } from "./keypad";
+import { useMoney, usePrefs, type AccountLite } from "./prefs";
+import { RadioSegments } from "./segmented";
 import { Sheet } from "./sheet";
-import { buttonStyles, inputClass } from "./styles";
+import { buttonStyles, inputClass, roundButton } from "./styles";
 import { useToast } from "./toast";
-import { Field, FormAlert, SubmitButton, useFocusFirstError } from "./ui";
+import { FormAlert } from "./ui";
 
 type Mode = TxType | "transfer";
 
@@ -109,11 +111,12 @@ export function TxSheetProvider({ children }: { children: ReactNode }) {
   return (
     <TxSheetContext value={api}>
       {children}
-      <Sheet open={open} onClose={close} title={title}>
+      <Sheet open={open} onClose={close} title={title} bare>
         {state ? (
           <EntryForm
             key={state.session}
             state={state}
+            title={title}
             onDone={close}
             onModeChange={(m) => setState((s) => (s && !s.tx && !s.transfer ? { ...s, mode: m } : s))}
           />
@@ -123,410 +126,470 @@ export function TxSheetProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function EntryForm({ state, onDone, onModeChange }: { state: NonNullable<SheetState>; onDone: () => void; onModeChange: (m: Mode) => void }) {
+type Step = "form" | "account" | "from" | "to" | "date" | "note";
+
+/** Una sola hoja para gasto, ingreso y mover plata. Cuenta, fecha y nota se eligen en pasos sin perder lo escrito. */
+function EntryForm({ state: initial, title, onDone, onModeChange }: { state: NonNullable<SheetState>; title: string; onDone: () => void; onModeChange: (m: Mode) => void }) {
   const t = useTranslations();
-  const { accounts, locale } = usePrefs();
-  const [mode, setMode] = useState<Mode>(state.mode);
-  const initialAmount = state.tx?.amount ?? state.transfer?.amount ?? state.preset?.amount;
-  const [amount, setAmount] = useState(initialAmount ? amountToInput(initialAmount, locale) : "");
-  const editing = Boolean(state.tx || state.transfer);
-  const active = orderedAccounts(accounts);
+  const toast = useToast();
+  const money = useMoney();
+  const { openNew } = useTxSheet();
+  const { accounts, locale, today, hints } = usePrefs();
+  const { tx, transfer, preset } = initial;
+  const editing = tx ?? transfer;
+  const active = orderedAccounts(accounts, tx?.account_id);
+  const pick = (id?: string | null) => (id && active.some((a) => a.id === id) ? id : undefined);
+
+  const [mode, setMode] = useState<Mode>(initial.mode);
+  const [step, setStep] = useState<Step>("form");
+  const startAmount = editing?.amount ?? preset?.amount;
+  const [amount, setAmount] = useState(startAmount ? amountToInput(startAmount, locale) : "");
+  const [category, setCategory] = useState(tx?.category ?? preset?.category ?? "");
+  const [note, setNote] = useState(editing?.note ?? preset?.note ?? "");
+  const [date, setDate] = useState(editing?.occurred_on ?? today);
+  const [accountId, setAccountId] = useState(() => tx?.account_id ?? pick(initial.accountId) ?? pick(readLastAccount()) ?? active[0]?.id ?? "");
+  const [from, setFrom] = useState(() => transfer?.from_account_id ?? pick(initial.accountId) ?? active.find((a) => a.id !== preset?.toAccountId)?.id ?? "");
+  const [to, setTo] = useState(transfer?.to_account_id ?? preset?.toAccountId ?? "");
+  // La sugerencia por nota nunca cambia una categoría que la persona ya eligió.
+  const [suggesting, setSuggesting] = useState(!category);
+  // El orden se fija al abrir: que los botones no se muevan bajo el dedo.
+  const [fixedHints] = useState(hints);
+  const notesId = useId();
+
+  const [state, formAction, pending] = useActionState(
+    (prev: ActionState, form: FormData) => (form.get("mode") === "transfer" ? saveTransfer(prev, form) : saveTransaction(prev, form)),
+    {},
+  );
+  // Un error deja de mostrarse cuando la persona corrige ese dato.
+  const [fixed, setFixed] = useState<{ state: ActionState; keys: string[] }>({ state, keys: [] });
+  const fix = (key: string) => setFixed((f) => ({ state, keys: f.state === state ? [...f.keys, key] : [key] }));
+  const err = (key: string) => (state.fieldErrors?.[key] && !(fixed.state === state && fixed.keys.includes(key)) ? t(state.fieldErrors[key]) : undefined);
+
+  useEffect(() => {
+    if (!state.ok) return;
+    if (state.message) toast(t(state.message));
+    onDone();
+  }, [state, toast, t, onDone]);
+
+  const formRef = useRef<HTMLFormElement>(null);
+  const categoriesRef = useRef<HTMLDivElement>(null);
+  // En pantallas bajas el dato con error puede quedar fuera de la vista.
+  useEffect(() => {
+    if (state.fieldErrors || state.error) formRef.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: "nearest" });
+  }, [state]);
+  const wasStep = useRef<Step>("form");
+  useEffect(() => {
+    if (step === "form" && wasStep.current !== "form") formRef.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    wasStep.current = step;
+  }, [step]);
+  useEffect(() => {
+    categoriesRef.current?.querySelector("input:checked")?.parentElement?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [category, step, mode]);
 
   if (!active.length) {
     return (
-      <div className="flex flex-col items-start gap-4">
-        <p>{t("tx.needAccount")}</p>
-        <Link href="/accounts" className={buttonStyles.primary} onClick={onDone}>
-          {t("tx.goToAccounts")}
-        </Link>
+      <div className="flex h-full flex-col p-3.5">
+        <button type="button" onClick={onDone} className={roundButton} aria-label={t("tx.close")}>
+          <X size={20} strokeWidth={2.2} aria-hidden />
+        </button>
+        <div className="my-auto flex flex-col gap-4 text-center">
+          <p>{t("tx.needAccount")}</p>
+          <Link href="/accounts" className={buttonStyles.primary} onClick={onDone}>
+            {t("tx.goToAccounts")}
+          </Link>
+        </div>
       </div>
     );
   }
 
-  const change = (m: Mode) => {
-    setMode(m);
-    onModeChange(m);
-  };
-
-  return (
-    <div className="flex flex-col gap-5">
-      {!editing || state.tx ? (
-        <fieldset>
-          <legend className="sr-only">{t("tx.type")}</legend>
-          <div className={`grid gap-1 rounded-field bg-surface-2 p-1 ${editing ? "grid-cols-2" : "grid-cols-3"}`}>
-            {(editing ? (["expense", "income"] as const) : (["expense", "income", "transfer"] as const)).map((k) => (
-              <label
-                key={k}
-                className={`flex min-h-10 cursor-pointer items-center justify-center rounded-[6px] text-base font-semibold transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold ${
-                  mode === k
-                    ? `bg-surface shadow-sm ${k === "income" ? "text-income" : k === "expense" ? "text-expense" : "text-ink"}`
-                    : "text-ink-soft hover:text-ink"
-                }`}
-              >
-                <input type="radio" name="mode" value={k} checked={mode === k} onChange={() => change(k)} className="sr-only" />
-                {t(k === "income" ? "tx.income" : k === "expense" ? "tx.expense" : "tx.transfer")}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      ) : null}
-
-      {mode === "transfer" ? (
-        <TransferForm transfer={state.transfer} defaultFrom={state.accountId} preset={state.preset} onDone={onDone} amount={amount} setAmount={setAmount} />
-      ) : (
-        <TxForm
-          key={mode}
-          type={mode}
-          tx={state.tx}
-          defaultAccount={state.accountId}
-          preset={state.preset}
-          onDone={onDone}
-          amount={amount}
-          setAmount={setAmount}
-        />
-      )}
-    </div>
-  );
-}
-
-function useSaved(state: { ok?: boolean; message?: string }, onDone: () => void) {
-  const t = useTranslations();
-  const toast = useToast();
-  useEffect(() => {
-    if (state.ok) {
-      if (state.message) toast(t(state.message));
-      onDone();
-    }
-  }, [state, toast, t, onDone]);
-}
-
-function AmountField({ value, onChange, error, tone, autoFocus }: { value: string; onChange: (v: string) => void; error?: string; tone: string; autoFocus: boolean }) {
-  const t = useTranslations("tx");
-  const { locale } = usePrefs();
-  const money = useMoney();
-  const parsed = parseAmount(value, locale);
-  return (
-    <Field label={t("amount")} error={error} hint={parsed && value ? t("amountPreview", { amount: money(parsed) }) : undefined}>
-      {(p) => (
-        <input
-          {...p}
-          name="amount"
-          inputMode="decimal"
-          autoComplete="off"
-          autoFocus={autoFocus}
-          data-autofocus={autoFocus || undefined}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="0"
-          className={`${inputClass} num min-h-16 text-4xl! font-bold ${tone}`}
-        />
-      )}
-    </Field>
-  );
-}
-
-type AmountProps = { amount: string; setAmount: (v: string) => void };
-
-function TxForm({
-  type,
-  tx,
-  defaultAccount,
-  preset,
-  onDone,
-  amount,
-  setAmount,
-}: { type: TxType; tx: Transaction | null; defaultAccount?: string; preset?: EntryPreset; onDone: () => void } & AmountProps) {
-  const t = useTranslations();
-  const { locale, today, accounts, hints } = usePrefs();
-  const { openNew } = useTxSheet();
-  const money = useMoney();
-  const active = orderedAccounts(accounts, tx?.account_id);
-  const [category, setCategory] = useState(tx?.category ?? preset?.category ?? "");
-  const [note, setNote] = useState(tx?.note ?? preset?.note ?? "");
-  // La sugerencia por nota nunca cambia una categoría que la persona ya eligió.
-  const [suggesting, setSuggesting] = useState(!category);
-  // El orden se fija al abrir: que los botones no se muevan bajo el dedo.
-  const [{ categories: used, repeats, notes }] = useState(hints[type]);
+  const type: TxType = mode === "income" ? "income" : "expense";
+  const { categories: used, repeats, notes } = fixedHints[type];
   const rank = (key: string) => (used.includes(key) ? used.indexOf(key) : used.length);
   const categories = [...CATEGORIES[type]].sort((a, b) => rank(a.key) - rank(b.key));
-  const notesId = useId();
-  const [accountId, setAccountId] = useState(() => {
-    if (tx?.account_id) return tx.account_id;
-    const preferred = defaultAccount ?? readLastAccount();
-    return active.some((a) => a.id === preferred) ? preferred! : active[0]?.id ?? "";
-  });
-  const [state, formAction] = useActionState(saveTransaction, {});
-  const formRef = useRef<HTMLFormElement>(null);
-  useFocusFirstError(formRef, state.fieldErrors);
-  useSaved(state, onDone);
-  const err = (k: string) => (state.fieldErrors?.[k] ? t(state.fieldErrors[k]) : undefined);
+  const byId = (id: string) => accounts.find((a) => a.id === id);
+  const showRepeats = mode !== "transfer" && !editing && !preset && repeats.length > 0;
+  const back = () => setStep("form");
+
+  const changeMode = (next: Mode) => {
+    setMode(next);
+    onModeChange(next);
+    // Las categorías de gasto e ingreso son distintas.
+    if (next !== "transfer" && !CATEGORIES[next].some((c) => c.key === category)) {
+      setCategory("");
+      setSuggesting(true);
+    }
+  };
+  const changeNote = (text: string) => {
+    setNote(text);
+    if (!suggesting || mode === "transfer") return;
+    const match = categoryForNote(notes, text);
+    if (match) {
+      setCategory(match);
+      fix("category");
+    }
+  };
+
+  const dateLabel = date === today ? t("summary.today") : date === shiftDay(today, -1) ? t("tx.yesterday") : formatDayMonth(date, locale);
+  const saveLabel = editing ? t("tx.saveChanges") : t(mode === "transfer" ? "tx.saveTransfer" : mode === "income" ? "tx.saveIncome" : "tx.saveExpense");
+  const modes: Mode[] = editing ? ["expense", "income"] : ["expense", "income", "transfer"];
+  const modeLabel: Record<Mode, string> = { expense: t("tx.expense"), income: t("tx.income"), transfer: t("tx.transfer") };
 
   return (
-    <div className="flex flex-col gap-5">
-      <form
-        ref={formRef}
-        action={(fd) => {
-          rememberAccount(accountId);
-          return formAction(fd);
-        }}
-        className="flex flex-col gap-5"
-        noValidate
-      >
-        <input type="hidden" name="locale" value={locale} />
-        <input type="hidden" name="type" value={type} />
-        {tx ? <input type="hidden" name="id" value={tx.id} /> : null}
+    <form
+      ref={formRef}
+      action={(form) => {
+        if (mode !== "transfer") rememberAccount(accountId);
+        formAction(form);
+      }}
+      className="flex h-full flex-col p-3.5"
+      noValidate
+    >
+      <input type="hidden" name="locale" value={locale} />
+      <input type="hidden" name="occurred_on" value={date} />
+      <input type="hidden" name="note" value={note} />
+      {editing ? <input type="hidden" name="id" value={editing.id} /> : null}
+      {step === "form" ? null : <input type="hidden" name="amount" value={amount} />}
+      {mode === "transfer" ? (
+        <>
+          <input type="hidden" name="mode" value="transfer" />
+          <input type="hidden" name="from_account_id" value={from} />
+          <input type="hidden" name="to_account_id" value={to} />
+        </>
+      ) : (
+        <>
+          <input type="hidden" name="type" value={mode} />
+          <input type="hidden" name="account_id" value={accountId} />
+        </>
+      )}
 
-        <AmountField value={amount} onChange={setAmount} error={err("amount")} tone={type === "income" ? "text-income" : "text-expense"} autoFocus={!tx} />
-
-        {!tx && !preset && repeats.length ? (
-          <div role="group" aria-labelledby={`${notesId}-repeats`}>
-            <p id={`${notesId}-repeats`} className="mb-1.5 text-sm font-semibold">
-              {t("tx.repeats")}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {repeats.map((r) => (
-                <button
-                  key={`${r.category}|${r.note}`}
-                  type="button"
-                  onClick={() => {
-                    setAmount(amountToInput(r.amount, locale));
-                    setNote(r.note);
-                    setCategory(r.category);
-                    setSuggesting(false);
-                    if (!defaultAccount && active.some((a) => a.id === r.accountId)) setAccountId(r.accountId!);
-                  }}
-                  className="flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-full border border-dashed border-line px-3.5 text-sm font-semibold transition-colors duration-150 hover:bg-surface-2"
-                >
-                  <span className="truncate">{r.note}</span>
-                  <span className="num shrink-0 text-ink-soft">{money(r.amount)}</span>
-                </button>
-              ))}
-            </div>
+      {step === "form" ? (
+        <>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <button type="button" onClick={onDone} className={roundButton} aria-label={t("tx.close")}>
+              <X size={20} strokeWidth={2.2} aria-hidden />
+            </button>
+            {transfer ? (
+              <h2 className="min-w-0 text-[1.25rem] leading-tight font-bold tracking-[-0.02em]">{title}</h2>
+            ) : (
+              <RadioSegments name="kind" legend={t("tx.type")} value={mode} options={modes.map((m) => ({ value: m, label: modeLabel[m] }))} onChange={changeMode} />
+            )}
           </div>
-        ) : null}
 
-        <Field label={t("tx.note")}>
-          {(p) => (
-            <>
-              <input
-                {...p}
-                name="note"
-                maxLength={200}
-                list={notesId}
-                autoComplete="off"
-                value={note}
-                onChange={(e) => {
-                  setNote(e.target.value);
-                  if (!suggesting) return;
-                  const match = categoryForNote(notes, e.target.value);
-                  if (match) setCategory(match);
+          <div className="-mx-3.5 flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-3.5 py-3">
+            <div className="my-auto shrink-0">
+              {tx ? <h2 className="text-center font-semibold">{title}</h2> : null}
+              <BigAmount
+                label={t("tx.amount")}
+                value={amount}
+                onChange={(v) => {
+                  setAmount(v);
+                  fix("amount");
                 }}
-                placeholder={t("tx.notePlaceholder")}
-                className={inputClass}
+                error={err("amount")}
               />
-              <datalist id={notesId}>
-                {notes.map((n) => (
-                  <option key={n.key} value={n.note} />
-                ))}
-              </datalist>
-            </>
-          )}
-        </Field>
+            </div>
 
-        <fieldset className="flex flex-col gap-2" aria-describedby={err("category") ? "cat-err" : undefined}>
-          <legend className="mb-1.5 text-sm font-semibold">{t("tx.category")}</legend>
-          <div className="flex flex-wrap gap-2">
-            {categories.map(({ key, icon: Icon }) => {
-              const selected = category === key;
-              return (
-                <label
-                  key={key}
-                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-sm font-semibold transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold ${
-                    selected ? "border-primary bg-primary text-on-primary" : "border-line bg-surface text-ink hover:bg-surface-2"
-                  }`}
-                >
-                  <input type="radio" name="category" value={key} checked={selected} onChange={() => { setCategory(key); setSuggesting(false); }} className="sr-only" />
-                  <Icon size={18} strokeWidth={1.75} aria-hidden />
-                  {t(`categories.${type}.${key}`)}
-                </label>
-              );
-            })}
+            {showRepeats ? (
+              <div role="group" aria-labelledby={`${notesId}-repeats`} className="shrink-0">
+                <p id={`${notesId}-repeats`} className="mb-1.5 text-detail text-ink-soft [@media(max-height:700px)]:sr-only">
+                  {t("tx.repeats")}
+                </p>
+                <div className="scroll-x -mx-3.5 flex gap-2 px-3.5 py-0.5">
+                  {repeats.map((r) => {
+                    const Icon = CATEGORIES[type].find((c) => c.key === r.category)?.icon ?? Repeat2;
+                    return (
+                      <button
+                        key={`${r.category}|${r.note}`}
+                        type="button"
+                        onClick={() => {
+                          setAmount(amountToInput(r.amount, locale));
+                          setNote(r.note);
+                          setCategory(r.category);
+                          setSuggesting(false);
+                          fix("amount");
+                          fix("category");
+                          if (!initial.accountId && pick(r.accountId)) setAccountId(r.accountId!);
+                        }}
+                        className="num flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-cell px-3.5 text-support whitespace-nowrap hover:bg-cell-hover active:brightness-90"
+                      >
+                        <Icon size={19} strokeWidth={1.75} aria-hidden />
+                        <span className="max-w-40 truncate font-semibold">{r.note}</span>
+                        {money(r.amount)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
+            {editing ? (
+              <div className={`grid shrink-0 gap-2 ${tx ? "grid-cols-2" : ""}`}>
+                {tx ? (
+                  <button
+                    type="button"
+                    className={`${buttonStyles.secondary} px-2!`}
+                    onClick={() => openNew(tx.type, tx.account_id ?? undefined, { amount: tx.amount, category: tx.category, note: tx.note ?? "" })}
+                  >
+                    <Repeat2 size={19} aria-hidden />
+                    {t("tx.repeat")}
+                  </button>
+                ) : null}
+                <ConfirmDelete
+                  action={tx ? deleteTransaction : deleteTransfer}
+                  fields={tx ? { id: tx.id, type: tx.type } : { id: editing.id }}
+                  label={t("tx.delete")}
+                  icon={<Trash2 size={19} aria-hidden />}
+                  title={t(tx ? (tx.type === "income" ? "tx.askDeleteIncome" : "tx.askDeleteExpense") : "tx.askDeleteTransfer")}
+                  question={t("tx.confirmDelete", { what: tx ? t(`categories.${tx.type}.${tx.category}`) : t("tx.transfers"), amount: money(editing.amount) })}
+                  triggerClassName={`${buttonStyles.dangerQuiet} px-2!`}
+                  onDone={onDone}
+                />
+              </div>
+            ) : null}
+
+            <div className="shrink-0 rounded-card bg-cell px-3.5">
+              {mode === "transfer" ? (
+                <>
+                  <AccountRow label={t("tx.fromAccount")} account={byId(from)} error={err("from_account_id")} onClick={() => setStep("from")} />
+                  <AccountRow label={t("tx.toAccount")} account={byId(to)} error={err("to_account_id")} onClick={() => setStep("to")} divided />
+                </>
+              ) : (
+                <AccountRow label={t(mode === "income" ? "tx.toAccount" : "tx.fromAccount")} account={byId(accountId)} error={err("account_id")} onClick={() => setStep("account")} />
+              )}
+              <div className="flex gap-3.5 border-t border-line">
+                <button type="button" onClick={() => setStep("date")} className="flex min-h-[46px] shrink-0 cursor-pointer items-center gap-2" aria-label={`${t("tx.date")}: ${dateLabel}`}>
+                  <CalendarDays size={20} strokeWidth={1.75} aria-hidden />
+                  {dateLabel}
+                </button>
+                <button type="button" onClick={() => setStep("note")} className={`flex min-h-[46px] min-w-0 flex-1 cursor-pointer items-center gap-2 text-left ${note ? "" : "text-ink-soft"}`}>
+                  <Pencil size={20} strokeWidth={1.75} className="shrink-0" aria-hidden />
+                  <span className="truncate">{note || t("tx.addNote")}</span>
+                </button>
+              </div>
+            </div>
+            {err("occurred_on") ? <FieldError>{err("occurred_on")}</FieldError> : null}
+
+            {mode === "transfer" ? null : (
+              <fieldset className="shrink-0" aria-describedby={err("category") ? "cat-err" : undefined}>
+                <legend className="sr-only">{t("tx.category")}</legend>
+                <div ref={categoriesRef} className="scroll-x -mx-3.5 flex gap-1 px-3.5 py-[3px]">
+                  {categories.map(({ key, icon: Icon }) => (
+                    <label
+                      key={key}
+                      className={`relative flex min-w-[76px] shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-[18px] px-2 pt-2 pb-1.5 text-[0.8125rem] font-medium whitespace-nowrap has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-primary ${
+                        category === key ? "bg-ink text-bg" : "hover:bg-cell"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="category"
+                        value={key}
+                        checked={category === key}
+                        onChange={() => {
+                          setCategory(key);
+                          setSuggesting(false);
+                          fix("category");
+                        }}
+                        className="sr-only"
+                      />
+                      <Icon size={23} strokeWidth={1.75} aria-hidden />
+                      {t(`categories.${type}.${key}`)}
+                    </label>
+                  ))}
+                </div>
+                {err("category") ? <FieldError id="cat-err">{err("category")}</FieldError> : null}
+              </fieldset>
+            )}
+            {state.error ? <FormAlert tone="error">{t(state.error)}</FormAlert> : null}
           </div>
-          {err("category") ? (
-            <p id="cat-err" className="text-sm text-danger">
-              {err("category")}
+
+          <Keypad
+            value={amount}
+            onChange={(v) => {
+              setAmount(v);
+              fix("amount");
+            }}
+          />
+          <button type="submit" disabled={pending} aria-busy={pending || undefined} className={`${buttonStyles.primary} mt-2 min-h-[52px] w-full shrink-0`}>
+            {pending ? <LoaderCircle size={21} className="animate-spin" aria-hidden /> : null}
+            {pending ? t("tx.saving") : saveLabel}
+          </button>
+        </>
+      ) : null}
+
+      {step === "account" || step === "from" || step === "to" ? (
+        <>
+          <StepHeader title={t(step === "to" || (step === "account" && mode === "income") ? "tx.whereTo" : "tx.whereFrom")} onBack={back} />
+          <div className="-mx-3.5 min-h-0 flex-1 overflow-y-auto px-3.5">
+            <AccountList
+              accounts={accounts}
+              value={step === "account" ? accountId : step === "from" ? from : to}
+              disabledId={step === "from" ? to : step === "to" ? from : undefined}
+              onPick={(id) => {
+                if (step === "account") setAccountId(id);
+                else if (step === "from") setFrom(id);
+                else setTo(id);
+                fix(step === "account" ? "account_id" : `${step}_account_id`);
+                back();
+              }}
+            />
+          </div>
+        </>
+      ) : null}
+
+      {step === "date" ? (
+        <>
+          <StepHeader title={t("tx.when")} onBack={back} />
+          <div className="-mx-3.5 min-h-0 flex-1 overflow-y-auto px-3.5">
+            <DateStep
+              value={date}
+              onPick={(d) => {
+                setDate(d);
+                fix("occurred_on");
+                back();
+              }}
+            />
+          </div>
+        </>
+      ) : null}
+
+      {step === "note" ? (
+        <>
+          <div className="flex shrink-0 items-center justify-between">
+            <button type="button" onClick={back} className={roundButton} aria-label={t("tx.back")}>
+              <ChevronLeft size={22} aria-hidden />
+            </button>
+            <button type="button" onClick={back} className={`${buttonStyles.primary} min-h-[50px]`}>
+              {t("tx.done")}
+            </button>
+          </div>
+          <div className="mt-6 flex flex-col">
+            <p className="figure text-title font-semibold!">{amount ? money(0).replace("0", amount) : money(0)}</p>
+            <p className="mb-5 text-ink-soft">
+              {[mode === "transfer" ? t("tx.transfers") : category ? t(`categories.${type}.${category}`) : "", byId(mode === "transfer" ? from : accountId)?.name].filter(Boolean).join(", ")}
             </p>
-          ) : null}
-        </fieldset>
-
-        <AccountPicker name="account_id" legend={t("tx.account")} value={accountId} onChange={setAccountId} accounts={accounts} error={err("account_id")} />
-
-        <Field label={t("tx.date")} error={err("occurred_on")}>
-          {(p) => <input {...p} type="date" name="occurred_on" defaultValue={tx?.occurred_on ?? today} className={inputClass} required />}
-        </Field>
-
-        {state.error ? <FormAlert tone="error">{t(state.error)}</FormAlert> : null}
-
-        <SubmitButton pendingLabel={t("tx.saving")} className="w-full">
-          {t(type === "income" ? "tx.saveIncome" : "tx.saveExpense")}
-        </SubmitButton>
-      </form>
-
-      {tx ? (
-        <button
-          type="button"
-          className={`${buttonStyles.secondary} w-full`}
-          onClick={() => openNew(tx.type, tx.account_id ?? undefined, { amount: tx.amount, category: tx.category, note: tx.note ?? "" })}
-        >
-          <Repeat2 size={18} strokeWidth={1.75} aria-hidden />
-          {t("tx.repeat")}
-        </button>
+            <label htmlFor={`${notesId}-note`} className="mb-2 font-semibold">
+              {t("tx.note")}
+            </label>
+            <input
+              id={`${notesId}-note`}
+              maxLength={200}
+              list={mode === "transfer" ? undefined : notesId}
+              autoComplete="off"
+              autoFocus
+              enterKeyHint="done"
+              value={note}
+              onChange={(e) => changeNote(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                back();
+              }}
+              placeholder={t("tx.notePlaceholder")}
+              className={inputClass}
+            />
+            <datalist id={notesId}>
+              {notes.map((n) => (
+                <option key={n.key} value={n.note} />
+              ))}
+            </datalist>
+          </div>
+        </>
       ) : null}
-
-      {tx ? (
-        <ConfirmDelete
-          action={deleteTransaction}
-          fields={{ id: tx.id, type: tx.type }}
-          label={t(tx.type === "income" ? "tx.deleteIncome" : "tx.deleteExpense")}
-          question={t("tx.confirmDelete")}
-          onDone={onDone}
-        />
-      ) : null}
-    </div>
+    </form>
   );
 }
 
-function TransferForm({ transfer, defaultFrom, preset, onDone, amount, setAmount }: { transfer: Transfer | null; defaultFrom?: string; preset?: EntryPreset; onDone: () => void } & AmountProps) {
-  const t = useTranslations();
-  const { locale, today, accounts } = usePrefs();
-  const active = orderedAccounts(accounts);
-  const [from, setFrom] = useState(transfer?.from_account_id ?? (active.some((a) => a.id === defaultFrom) ? defaultFrom! : active.find((a) => a.id !== preset?.toAccountId)?.id ?? ""));
-  const [to, setTo] = useState(transfer?.to_account_id ?? preset?.toAccountId ?? "");
-  const [state, formAction] = useActionState(saveTransfer, {});
-  const formRef = useRef<HTMLFormElement>(null);
-  useFocusFirstError(formRef, state.fieldErrors);
-  useSaved(state, onDone);
-  const err = (k: string) => (state.fieldErrors?.[k] ? t(state.fieldErrors[k]) : undefined);
-
+function StepHeader({ title, onBack }: { title: string; onBack: () => void }) {
+  const t = useTranslations("tx");
   return (
-    <div className="flex flex-col gap-5">
-      <form ref={formRef} action={formAction} className="flex flex-col gap-5" noValidate>
-        <input type="hidden" name="locale" value={locale} />
-        {transfer ? <input type="hidden" name="id" value={transfer.id} /> : null}
-
-        <AmountField value={amount} onChange={setAmount} error={err("amount")} tone="text-ink" autoFocus={!transfer} />
-
-        <AccountPicker
-          name="from_account_id"
-          legend={t("tx.fromAccount")}
-          value={from}
-          onChange={(id) => {
-            setFrom(id);
-            if (id === to) setTo("");
-          }}
-          accounts={accounts}
-          error={err("from_account_id")}
-        />
-        <AccountPicker
-          name="to_account_id"
-          legend={t("tx.toAccount")}
-          value={to}
-          onChange={setTo}
-          accounts={accounts}
-          error={err("to_account_id")}
-          disabledId={from}
-        />
-
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <Field label={t("tx.date")} error={err("occurred_on")}>
-            {(p) => <input {...p} type="date" name="occurred_on" defaultValue={transfer?.occurred_on ?? today} className={inputClass} required />}
-          </Field>
-          <Field label={t("tx.note")}>
-            {(p) => <input {...p} name="note" maxLength={200} defaultValue={transfer?.note ?? ""} className={inputClass} />}
-          </Field>
-        </div>
-
-        {state.error ? <FormAlert tone="error">{t(state.error)}</FormAlert> : null}
-
-        <SubmitButton pendingLabel={t("tx.saving")} className="w-full">
-          {t("tx.saveTransfer")}
-        </SubmitButton>
-      </form>
-
-      {transfer ? (
-        <ConfirmDelete action={deleteTransfer} fields={{ id: transfer.id }} label={t("tx.deleteTransfer")} question={t("tx.confirmDelete")} onDone={onDone} />
-      ) : null}
+    <div className="flex shrink-0 items-center gap-3 pb-2.5">
+      <button type="button" autoFocus onClick={onBack} className={roundButton} aria-label={t("back")}>
+        <ChevronLeft size={22} aria-hidden />
+      </button>
+      <h2 className="text-[1.25rem] font-bold tracking-[-0.02em]">{title}</h2>
     </div>
   );
 }
 
-/** Botón flotante (celular) para agregar un gasto. */
+function FieldError({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <p id={id} role="alert" className="text-support font-semibold text-danger">
+      {children}
+    </p>
+  );
+}
+
+function AccountRow({ label, account, error, divided = false, onClick }: { label: string; account?: AccountLite; error?: string; divided?: boolean; onClick: () => void }) {
+  const t = useTranslations("tx");
+  const money = useMoney();
+  return (
+    <button type="button" onClick={onClick} className={`flex min-h-[54px] w-full cursor-pointer items-center gap-3 py-1.5 text-left ${divided ? "border-t border-line" : ""}`}>
+      {account ? <AccountSwatch account={account} /> : <span className="h-6 w-[34px] shrink-0 rounded-md border-[1.5px] border-dashed border-rail" aria-hidden />}
+      <span className="min-w-0 flex-1">
+        <span className="block text-[0.8125rem] text-ink-soft">{label}</span>
+        <span className={`block truncate font-medium ${account ? "" : "text-primary"}`}>{account?.name ?? t("pickAccount")}</span>
+        {error ? <span className="block text-detail font-semibold text-danger">{error}</span> : null}
+      </span>
+      {account ? <span className="num text-support max-[359px]:hidden">{money(account.balance)}</span> : null}
+      <ChevronRight size={18} strokeWidth={1.75} className="shrink-0" aria-hidden />
+    </button>
+  );
+}
+
+/** Botón redondo de agregar, junto a la barra del celular. En una cuenta, la deja elegida. */
 export function AddFab() {
   const t = useTranslations("nav");
   const { openNew } = useTxSheet();
   const pathname = usePathname();
-  // En Deudas y Ajustes un "+" de gasto confundiría.
-  if (pathname !== "/" && !pathname.startsWith("/transactions") && !pathname.startsWith("/budgets") && !pathname.startsWith("/accounts")) return null;
   const accountId = pathname.startsWith("/accounts/") ? pathname.split("/")[2] : undefined;
   return (
     <button
       type="button"
       onClick={() => openNew("expense", accountId)}
       aria-label={t("add")}
-      className="fixed right-4 bottom-[calc(80px+env(safe-area-inset-bottom))] z-30 flex size-15 cursor-pointer items-center justify-center rounded-full bg-primary text-on-primary shadow-float transition-colors duration-150 hover:bg-primary-hover md:hidden"
+      className="flex size-[62px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-on-primary shadow-[0_8px_22px_rgb(0_0_0/.22)] transition duration-150 hover:bg-primary-hover active:brightness-90"
     >
-      <Plus size={28} strokeWidth={2.25} aria-hidden />
+      <Plus size={28} strokeWidth={2.2} aria-hidden />
     </button>
   );
 }
 
-/** Botones de cabecera en pantallas grandes. */
-export function AddButtons({ className = "", accountId }: { className?: string; accountId?: string }) {
+/** Acciones de la cabecera en computador. */
+export function AddButtons() {
   const t = useTranslations("tx");
   const { openNew } = useTxSheet();
   return (
-    <div className={`flex flex-wrap gap-2 ${className}`}>
-      <button type="button" className={buttonStyles.secondary} onClick={() => openNew("transfer", accountId)}>
-        <ArrowLeftRight size={18} strokeWidth={1.75} aria-hidden />
+    <div className="hidden flex-wrap gap-2 md:flex">
+      <button type="button" className={buttonStyles.secondary} onClick={() => openNew("transfer")}>
         {t("addTransfer")}
       </button>
-      <button type="button" className={buttonStyles.secondary} onClick={() => openNew("income", accountId)}>
-        <Plus size={18} strokeWidth={1.75} aria-hidden className="text-income" />
+      <button type="button" className={buttonStyles.secondary} onClick={() => openNew("income")}>
         {t("addIncome")}
       </button>
-      <button type="button" className={buttonStyles.primary} onClick={() => openNew("expense", accountId)}>
-        <Plus size={18} strokeWidth={1.75} aria-hidden />
+      <button type="button" className={buttonStyles.primary} onClick={() => openNew("expense")}>
         {t("addExpense")}
       </button>
     </div>
   );
 }
 
-/** Acciones rápidas de una cuenta: tres botones iguales (en celular, ícono sobre texto). */
-export function QuickActions({ accountId }: { accountId: string }) {
+/** Gasto, Ingreso y Mover para una cuenta, sobre su tarjeta. */
+export function QuickActions({ accountId, className = "" }: { accountId: string; className?: string }) {
   const t = useTranslations("tx");
   const { openNew } = useTxSheet();
-  const tile =
-    "flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-field px-2 text-sm font-semibold transition-colors duration-150 sm:min-h-11 sm:flex-row sm:gap-2 sm:px-4 sm:text-base";
   return (
-    <div className="grid grid-cols-3 gap-2 sm:flex">
-      <button type="button" className={`${tile} bg-primary text-on-primary hover:bg-primary-hover`} onClick={() => openNew("expense", accountId)}>
-        <Plus size={20} strokeWidth={1.75} aria-hidden />
-        {t("expense")}
-      </button>
-      <button type="button" className={`${tile} border border-line bg-surface hover:bg-surface-2`} onClick={() => openNew("income", accountId)}>
-        <Plus size={20} strokeWidth={1.75} aria-hidden className="text-income" />
-        {t("income")}
-      </button>
-      <button type="button" className={`${tile} border border-line bg-surface hover:bg-surface-2`} onClick={() => openNew("transfer", accountId)}>
-        <ArrowLeftRight size={20} strokeWidth={1.75} aria-hidden />
-        {t("addTransfer")}
-      </button>
+    <div className={`grid grid-cols-3 gap-2 ${className}`}>
+      {(["expense", "income", "transfer"] as const).map((mode) => (
+        <button key={mode} type="button" className={`${buttonStyles.secondary} px-1!`} onClick={() => openNew(mode, accountId)}>
+          {t(mode)}
+        </button>
+      ))}
     </div>
   );
 }
 
-/** Fila de la hoja de movimientos: al tocarla se abre para editar. */
+/** Fila de movimientos: al tocarla se abre para editar. */
 export function EditEntryButton({ entry, label, children }: { entry: Entry; label: string; children: ReactNode }) {
   const { openEdit } = useTxSheet();
   return (
@@ -534,7 +597,7 @@ export function EditEntryButton({ entry, label, children }: { entry: Entry; labe
       type="button"
       onClick={() => openEdit(entry)}
       aria-label={label}
-      className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-surface-2 focus-visible:-outline-offset-2"
+      className="flex min-h-[62px] w-full cursor-pointer items-center gap-3 rounded-lg py-2 text-left transition-colors duration-150 hover:bg-cell active:bg-cell"
     >
       {children}
     </button>
@@ -546,22 +609,17 @@ export function RegisterYieldButton({ accountId, amount, note }: { accountId: st
   const t = useTranslations("accounts");
   const { openNew } = useTxSheet();
   return (
-    <button
-      type="button"
-      className={buttonStyles.secondary}
-      onClick={() => openNew("income", accountId, { amount: Math.round(amount), category: "investment", note })}
-    >
-      <Plus size={18} strokeWidth={1.75} aria-hidden className="text-income" />
+    <button type="button" className={buttonStyles.secondary} onClick={() => openNew("income", accountId, { amount: Math.round(amount), category: "investment", note })}>
       {t("registerYield")}
     </button>
   );
 }
 
-/** Abre "Mover plata" con el destino (y si se sabe, el monto) ya puestos. */
-export function MoveMoneyButton({ to, from, amount, label }: { to: string; from?: string; amount?: number; label: string }) {
+/** Abre "Mover plata" con el destino ya puesto. */
+export function MoveMoneyButton({ to, from, label }: { to: string; from?: string; label: string }) {
   const { openNew } = useTxSheet();
   return (
-    <button type="button" className={buttonStyles.secondary} onClick={() => openNew("transfer", from, { toAccountId: to, amount })}>
+    <button type="button" className={buttonStyles.primary} onClick={() => openNew("transfer", from, { toAccountId: to })}>
       <ArrowLeftRight size={18} strokeWidth={1.75} aria-hidden />
       {label}
     </button>

@@ -2,86 +2,117 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Tokens "Billete": ver DESIGN.md */
+/* Tokens: ver DESIGN.md */
 :root {
-  --bg: #e9efe6;
-  --surface: #f7faf4;
-  --surface-2: #dce6d9;
-  --line: #bfcfbf;
-  --ink: #0e2b26;
-  --ink-soft: #4a5f58;
-  --primary: #0f3d36;
-  --primary-hover: #17524a;
-  --on-primary: #f1ead6;
-  --gold: #8a5a0b;
-  --income: #1b6e45;
-  --expense: #b0412a;
+  --bg: #ffffff;
+  --cell: #f5f5f7;
+  --up: #ffffff;
+  --ink: #1d1d1f;
+  --ink-soft: #6a6a6f;
+  --line: rgb(0 0 0 / 0.1);
+  --rail: #8e8e93;
+  --primary: #0b6b4f;
+  --on-primary: #ffffff;
+  --income: #0a7549;
   --warn: #8a5a0b;
-  --danger: #a3301c;
-  --income-tint: #d6eadb;
-  --expense-tint: #f5dfd7;
-  --shadow-float: 0 14px 34px -10px rgb(10 38 34 / 0.35), 0 2px 6px rgb(10 38 34 / 0.12);
-  --shadow-note: 0 18px 30px -18px rgb(10 38 34 / 0.55), 0 2px 4px rgb(10 38 34 / 0.18);
+  --danger: #b3261e;
+  --on-danger: #ffffff;
+  --ok-tint: #e3f1eb;
+  --warn-tint: #faf0dc;
+  --danger-tint: #fbeae8;
+  --glass: rgb(255 255 255 / 0.86);
+  --thick: rgb(250 250 252 / 0.95);
+  --nav: rgb(255 255 255 / 0.97);
+  --veil: rgb(0 0 0 / 0.34);
+  --green-1: #0b7152;
+  --green-2: #07452f;
+  --rim: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 0 0 0.5px rgb(0 0 0 / 0.12);
   color-scheme: light;
 }
 
 .dark {
-  --bg: #0a2622;
-  --surface: #0f332d;
-  --surface-2: #164139;
-  --line: #265248;
-  --ink: #f1ead6;
-  --ink-soft: #afc0b4;
-  --primary: #e7a93b;
-  --primary-hover: #f0bb5a;
-  --on-primary: #1b1404;
-  --gold: #e7a93b;
-  --income: #7fd6a4;
-  --expense: #ff8f72;
+  --bg: #000000;
+  --cell: #1c1c1e;
+  --up: #48484c;
+  --ink: #f5f5f7;
+  --ink-soft: #a1a1a6;
+  --line: rgb(255 255 255 / 0.16);
+  --rail: #7c7c82;
+  --primary: #5fd6a3;
+  --on-primary: #00251a;
+  --income: #5fd6a3;
   --warn: #ffc861;
-  --danger: #ff9a80;
-  --income-tint: #15402f;
-  --expense-tint: #4a2620;
-  --shadow-float: 0 18px 40px -10px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.35);
-  --shadow-note: 0 22px 36px -18px rgb(0 0 0 / 0.75), 0 2px 4px rgb(0 0 0 / 0.4);
+  --danger: #ff9a8f;
+  --on-danger: #000000;
+  --ok-tint: #0f2f23;
+  --warn-tint: #33270d;
+  --danger-tint: #3a1a17;
+  --glass: rgb(44 44 47 / 0.88);
+  --thick: rgb(30 30 33 / 0.96);
+  --nav: rgb(38 38 41 / 0.97);
+  --veil: rgb(0 0 0 / 0.6);
+  --green-1: #0b6b4f;
+  --green-2: #04271b;
+  --rim: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 0 0 0.5px rgb(255 255 255 / 0.16);
   color-scheme: dark;
 }
 
-/* Billetes: siempre iguales en claro y oscuro */
-.note-green  { --note-bg: #0f3d36; --note-ink: #f1ead6; --note-accent: #e7a93b; }
-.note-blue   { --note-bg: #16395c; --note-ink: #eaf0f7; --note-accent: #8fc1e3; }
-.note-purple { --note-bg: #3d2a62; --note-ink: #efe7fb; --note-accent: #c4a8f5; }
-.note-red    { --note-bg: #6a2422; --note-ink: #f8e7e0; --note-accent: #f0a27e; }
-.note-gold   { --note-bg: #5c430f; --note-ink: #fbf0d6; --note-accent: #f2c95c; }
-.note-slate  { --note-bg: #2b3441; --note-ink: #e8ecf1; --note-accent: #9fb3c8; }
+/* Tarjetas de cuenta: iguales en claro y oscuro, siempre con texto blanco */
+.card-green  { --card: linear-gradient(150deg, #17805f, #0f3d36); }
+.card-blue   { --card: linear-gradient(150deg, #3473b5, #16395c); }
+.card-purple { --card: linear-gradient(150deg, #7c58c4, #3d2a62); }
+.card-red    { --card: linear-gradient(150deg, #b04a42, #6a2422); }
+.card-gold   { --card: linear-gradient(150deg, #8f6816, #54400f); }
+.card-slate  { --card: linear-gradient(150deg, #5a6b82, #2b3441); }
 
 @theme inline {
   --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
+  --color-cell: var(--cell);
+  --color-up: var(--up);
   --color-line: var(--line);
+  --color-rail: var(--rail);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-primary: var(--primary);
-  --color-primary-hover: var(--primary-hover);
+  --color-primary-hover: color-mix(in srgb, var(--primary) 86%, var(--ink));
+  --color-cell-hover: color-mix(in srgb, var(--cell) 90%, var(--ink));
   --color-on-primary: var(--on-primary);
-  --color-gold: var(--gold);
   --color-income: var(--income);
-  --color-expense: var(--expense);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
-  --color-income-tint: var(--income-tint);
-  --color-expense-tint: var(--expense-tint);
-  --color-note-bg: var(--note-bg);
-  --color-note-ink: var(--note-ink);
-  --color-note-accent: var(--note-accent);
-  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
-  --radius-field: 8px;
-  --radius-panel: 14px;
-  --radius-note: 18px;
-  --shadow-float: var(--shadow-float);
-  --shadow-note: var(--shadow-note);
+  --color-on-danger: var(--on-danger);
+  --color-ok-tint: var(--ok-tint);
+  --color-warn-tint: var(--warn-tint);
+  --color-danger-tint: var(--danger-tint);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --radius-field: 14px;
+  --radius-card: 20px;
+  --radius-cell: 22px;
+  --radius-sheet: 36px;
+  --shadow-card: inset 0 0 0 0.5px rgb(255 255 255 / 0.35), 0 6px 16px rgb(0 0 0 / 0.14);
+  --shadow-knob: 0 1px 4px rgb(0 0 0 / 0.18), 0 0 0 0.5px rgb(0 0 0 / 0.06);
+
+  /* Escala de texto del diseño, en rem para respetar el tamaño de letra del dispositivo */
+  --text-amount: 3.625rem;
+  --text-amount--line-height: 1.05;
+  --text-hero: 3.125rem;
+  --text-hero--line-height: 1.08;
+  --text-display: 2.875rem;
+  --text-display--line-height: 1.12;
+  --text-title: 2.125rem;
+  --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.03em;
+  --text-title--font-weight: 700;
+  --text-section: 1.375rem;
+  --text-section--line-height: 1.27;
+  --text-section--letter-spacing: -0.02em;
+  --text-section--font-weight: 700;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.3;
+  --text-support: 0.9375rem;
+  --text-support--line-height: 1.33;
+  --text-detail: 0.875rem;
+  --text-detail--line-height: 1.3;
 }
 
 html {
@@ -101,22 +132,138 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
-  line-height: 1.5;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  letter-spacing: -0.012em;
 }
 
-/* Tipografía de billete: condensada y con números tabulares */
-.font-display, .num {
-  font-family: var(--font-display);
-  font-variation-settings: "wdth" 78, "opsz" 48;
+::selection {
+  background: color-mix(in srgb, var(--primary) 28%, transparent);
 }
+
 .num {
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
+}
+/* Cifras grandes: total, saldo, monto */
+.figure {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.045em;
 }
 
 :focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 3px solid var(--primary);
   outline-offset: 2px;
+}
+
+/* Superficies */
+.glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: var(--rim), 0 6px 20px rgb(0 0 0 / 0.12);
+}
+.surface-green {
+  background: linear-gradient(160deg, var(--green-1), var(--green-2));
+}
+.surface-card {
+  background: var(--card);
+  color: #fff;
+}
+/* Todo lo que va sobre verde o sobre una tarjeta reusa los mismos componentes, en blanco */
+.on-green {
+  --ink: #ffffff;
+  --ink-soft: rgb(255 255 255 / 0.86);
+  --line: rgb(255 255 255 / 0.28);
+  --rail: rgb(255 255 255 / 0.7);
+  --cell: rgb(255 255 255 / 0.16);
+  --up: rgb(255 255 255 / 0.3);
+  --primary: #ffffff;
+  --on-primary: #07452f;
+  --income: #ffffff;
+  --warn: #ffffff;
+  --danger: #ffffff;
+  --glass: rgb(255 255 255 / 0.16);
+  --rim: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.28);
+  color: var(--ink);
+}
+@media (min-width: 768px) {
+  .page-head {
+    --ink: #ffffff;
+    --ink-soft: rgb(255 255 255 / 0.86);
+    --line: rgb(255 255 255 / 0.28);
+    --rail: rgb(255 255 255 / 0.7);
+    --cell: rgb(255 255 255 / 0.16);
+    --up: rgb(255 255 255 / 0.3);
+    --primary: #ffffff;
+    --on-primary: #07452f;
+    --income: #ffffff;
+    --warn: #ffffff;
+    --danger: #ffffff;
+    --glass: rgb(255 255 255 / 0.16);
+    --rim: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.28);
+    color: var(--ink);
+  }
+}
+
+/* Filas que se desplazan de lado sin mostrar la barra */
+.scroll-x {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* Deslizante: riel siempre visible y del color de la app. --v = avance en % */
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+.slider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--primary) var(--v), var(--rail) var(--v));
+}
+.slider::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--rail);
+}
+.slider::-moz-range-progress {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--primary);
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -10px;
+  border-radius: 14px;
+  background: var(--primary);
+  border: 3px solid var(--bg);
+  box-shadow: 0 0 0 1px var(--primary), 0 2px 6px rgb(0 0 0 / 0.25);
+}
+.slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--primary);
+  border: 3px solid var(--bg);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+/* Deslizante invisible sobre la curva del Resumen */
+.scrub {
+  -webkit-appearance: none;
+  appearance: none;
+  opacity: 0;
+  margin: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
 }
 
 /* Formularios: que nada pida más ancho que la pantalla (Safari en iPhone) */
@@ -132,37 +279,62 @@ input[type="date"]::-webkit-date-and-time-value {
   text-align: start;
 }
 
-/* Diálogo: hoja inferior en celular, ventana centrada en escritorio */
-dialog.sheet {
-  margin: auto auto 0;
-  width: 100%;
-  max-width: 100%;
-  max-height: 92dvh;
-  border-radius: 18px 18px 0 0;
-  background: var(--surface);
+/* Diálogos: hoja flotante en celular, ventana centrada en escritorio */
+dialog.sheet, dialog.confirm {
   color: var(--ink);
-  box-shadow: var(--shadow-float);
-  padding: 0;
+  background: var(--thick);
+  -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(30px);
+  box-shadow: var(--rim), 0 20px 60px rgb(0 0 0 / 0.3);
   border: 0;
+  padding: 0;
   overscroll-behavior: contain;
-  overflow-x: hidden;
+  overflow: hidden;
+  --cell: rgb(0 0 0 / 0.07);
+  --ink-soft: #4f4f54;
 }
-dialog.sheet::backdrop {
-  background: rgb(6 24 21 / 0.6);
+.dark dialog.sheet, .dark dialog.confirm {
+  --cell: rgb(255 255 255 / 0.12);
+  --ink-soft: #c4c4c9;
+  --up: #66666b;
+}
+dialog.sheet {
+  margin: auto auto 8px;
+  width: calc(100% - 16px);
+  max-width: 100%;
+  max-height: calc(100dvh - 16px - env(safe-area-inset-top));
+  border-radius: 36px;
+}
+dialog.sheet[data-tall] {
+  height: min(calc(100dvh - 16px - env(safe-area-inset-top)), 800px);
+}
+dialog.confirm {
+  margin: auto;
+  width: min(calc(100% - 48px), 22rem);
+  border-radius: 28px;
+}
+dialog.sheet::backdrop, dialog.confirm::backdrop {
+  background: var(--veil);
 }
 @media (min-width: 640px) {
   dialog.sheet {
     margin: auto;
-    max-width: 32rem;
-    border-radius: var(--radius-panel);
+    max-width: 27rem;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   dialog.sheet[open] {
-    animation: sheet-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: sheet-in 380ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  dialog.confirm[open] {
+    animation: confirm-in 180ms cubic-bezier(0.2, 0.9, 0.25, 1);
   }
   @keyframes sheet-in {
-    from { transform: translateY(24px); opacity: 0; }
+    from { transform: translateY(100%); }
+    to { transform: none; }
+  }
+  @keyframes confirm-in {
+    from { transform: scale(0.96); opacity: 0; }
     to { transform: none; opacity: 1; }
   }
 }
@@ -174,6 +346,42 @@ dialog.sheet::backdrop {
   }
 }
 
-.pb-safe {
-  padding-bottom: env(safe-area-inset-bottom);
+/* Pantalla de inicio de la app instalada. Sigue el tema del sistema, como la imagen de iOS que la precede.
+   Ver `components/splash.tsx` y `lib/launch-screens.ts`. El logo está en `launch-mark.css`. */
+.splash {
+  display: none;
+  --launch: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  .splash { --launch: #000000; }
+}
+@keyframes splash-timeout {
+  to { opacity: 0; visibility: hidden; }
+}
+@media (display-mode: standalone) {
+  .splash {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: block;
+    background: var(--launch);
+    pointer-events: none;
+    animation: splash-timeout 200ms ease-out 5s forwards;
+    transition: opacity 200ms ease-out, visibility 200ms;
+  }
+  /* Mismo punto donde iOS dibujó el logo: el centro de la pantalla. Si la hora tiene su propia barra,
+     no hay área segura y la página empieza debajo de esa barra. */
+  .splash::before {
+    content: "";
+    position: absolute;
+    left: calc(50% - 56px);
+    top: calc(var(--screen-height, 100dvh) / 2 - 56px - max(0px, var(--screen-height, 100dvh) - 100dvh - env(safe-area-inset-top) * 1000));
+    width: 112px;
+    height: 112px;
+    background-size: 100%;
+  }
+  html[data-started] .splash {
+    opacity: 0;
+    visibility: hidden;
+  }
 }

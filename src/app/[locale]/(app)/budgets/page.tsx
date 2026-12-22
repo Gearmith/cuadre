@@ -1,15 +1,18 @@
 import { ChartPie } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
+import { createElement } from "react";
 import { BudgetRow } from "@/components/budget-row";
 import { BudgetSheetButton } from "@/components/budget-sheet";
 import { MonthSwitcher } from "@/components/month-switcher";
+import { Figure, Hint, Page, PageTitle, SectionTitle } from "@/components/page";
 import { ProgressBar } from "@/components/progress-bar";
 import { EmptyState } from "@/components/states";
-import { budgetOverview } from "@/lib/budgets";
-import { CATEGORIES } from "@/lib/categories";
+import { Link } from "@/i18n/navigation";
+import { budgetOverview, NEAR_LIMIT } from "@/lib/budgets";
+import { CATEGORIES, categoryIcon } from "@/lib/categories";
 import { getBudgets, getMonthEntries, getPrefs } from "@/lib/data";
-import { formatDay, isMonthKey, monthOf } from "@/lib/dates";
+import { formatDay, isMonthKey, monthOf, monthRange } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -18,76 +21,89 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function BudgetsPage({ searchParams }: PageProps<"/[locale]/budgets">) {
-  const [{ m }, locale, prefs, t] = await Promise.all([searchParams, getLocale(), getPrefs(), getTranslations("budgets")]);
+  const [{ m }, locale, prefs, t] = await Promise.all([searchParams, getLocale(), getPrefs(), getTranslations()]);
   const currentMonth = monthOf(prefs.today);
   const month = isMonthKey(m) && m <= currentMonth ? m : currentMonth;
   const isCurrentMonth = month === currentMonth;
   const [entries, budgets] = await Promise.all([getMonthEntries(month), getBudgets()]);
   const overview = budgetOverview(entries.filter((e) => e.kind === "tx"), budgets);
   const limited = overview.rows.filter((r) => r.limit !== null);
-  const free = overview.rows.filter((r) => r.limit === null);
-  const available = CATEGORIES.expense.map((c) => c.key).filter((key) => !budgets.some((b) => b.category === key));
+  // Primero las que tienen gasto; luego el resto, para poder ponerles límite.
+  const spentBy = new Map(overview.rows.map((r) => [r.category, r.spent]));
+  const free = CATEGORIES.expense
+    .map((c) => ({ category: c.key, spent: spentBy.get(c.key) ?? 0 }))
+    .filter((c) => !budgets.some((b) => b.category === c.category))
+    .sort((a, b) => b.spent - a.spent);
 
   const fmt = (v: number) => formatMoney(v, locale, prefs.currency);
-  const rowProps = { month, isCurrentMonth, locale, currency: prefs.currency };
   const left = overview.limit - overview.spentInLimits;
   const percent = overview.limit ? Math.round((overview.spentInLimits / overview.limit) * 100) : 0;
   const totalLabel = left < 0 ? (isCurrentMonth ? "totalOver" : "totalOverPast") : isCurrentMonth ? "totalLeft" : "totalLeftPast";
+  const daysLeft = monthRange(month).days - Number(prefs.today.slice(8, 10));
+  const monthQuery = isCurrentMonth ? {} : { m: month };
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-bold md:text-4xl">{t("title")}</h1>
-        {available.length ? <BudgetSheetButton key={available[0]} options={available} /> : null}
-      </header>
-
-      <MonthSwitcher month={month} currentMonth={currentMonth} locale={locale} basePath="/budgets" />
-
-      {limited.length ? (
-        <section className="rounded-panel border border-line bg-surface px-5 py-5" aria-labelledby="left">
-          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-            <div>
-              <h2 id="left" className="font-semibold text-ink-soft">
-                {t(totalLabel)}
-              </h2>
-              <p className={`num mt-1 text-[2.5rem] leading-none font-extrabold ${left < 0 ? "text-expense" : ""}`}>{fmt(Math.abs(left))}</p>
-            </div>
-            <p className="text-sm text-ink-soft">
-              {t("spentTotal")} <span className="num text-base font-bold text-ink">{fmt(overview.spent)}</span>
-            </p>
+    <Page
+      head={
+        <>
+          <PageTitle title={t("budgets.title")}>
+            <MonthSwitcher month={month} currentMonth={currentMonth} locale={locale} basePath="/budgets" />
+          </PageTitle>
+          <div className="mt-3 md:max-w-2xl">
+            {limited.length ? (
+              <>
+                <Figure label={t(`budgets.${totalLabel}`)} value={fmt(Math.abs(left))} />
+                <ProgressBar thick className="mt-3 mb-2.5" percent={percent} label={t("budgets.progress", { percent })} tone={left < 0 ? "over" : percent >= NEAR_LIMIT ? "warn" : "plain"} />
+                <p className="text-pretty">
+                  {t("budgets.totalOf", { spent: fmt(overview.spentInLimits), limit: fmt(overview.limit) })}{" "}
+                  {isCurrentMonth ? t("budgets.daysLeft", { count: daysLeft }) : t("budgets.currentLimits")}
+                </p>
+              </>
+            ) : (
+              <Figure label={t("budgets.spentTotal")} value={fmt(overview.spent)} />
+            )}
           </div>
-          <ProgressBar className="mt-4" percent={percent} label={t("progress", { percent })} tone={left < 0 ? "over" : percent >= 85 ? "warn" : "plain"} />
-          <p className="mt-2 text-sm text-ink-soft">{t("totalOf", { spent: fmt(overview.spentInLimits), limit: fmt(overview.limit) })}</p>
-          {isCurrentMonth ? null : <p className="mt-1 text-sm text-ink-soft">{t("currentLimits")}</p>}
+        </>
+      }
+    >
+      {limited.length ? (
+        <section aria-labelledby="withLimit">
+          <SectionTitle id="withLimit">{t("budgets.withLimit")}</SectionTitle>
+          <ul className="md:grid md:grid-cols-2 md:gap-x-9">
+            {limited.map((row) => (
+              <li key={row.category} className="flex border-t border-line first:border-0 md:nth-2:border-0">
+                <BudgetRow row={row} month={month} isCurrentMonth={isCurrentMonth} locale={locale} currency={prefs.currency} />
+              </li>
+            ))}
+          </ul>
         </section>
       ) : (
-        <p className="rounded-panel border border-dashed border-line px-4 py-5 text-ink-soft">{t("emptyHint")}</p>
+        <Hint>{t("budgets.emptyHint")}</Hint>
       )}
 
-      {[
-        { key: "withLimit", rows: limited },
-        { key: "withoutLimit", rows: free },
-      ].map(({ key, rows }) =>
-        rows.length ? (
-          <section key={key} aria-labelledby={key}>
-            <h2 id={key} className="mb-3 font-display text-xl font-bold">
-              {t(key)}
-            </h2>
-            <ul className="divide-y divide-line overflow-hidden rounded-panel border border-line bg-surface">
-              {rows.map((row) => (
-                <li key={row.category} className="flex">
-                  <BudgetRow row={row} {...rowProps} />
-                  <BudgetSheetButton key={row.limit} category={row.category} limit={row.limit} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null,
-      )}
+      {free.length ? (
+        <section aria-labelledby="withoutLimit">
+          <SectionTitle id="withoutLimit">{t("budgets.withoutLimit")}</SectionTitle>
+          <ul className="md:grid md:grid-cols-2 md:gap-x-9">
+            {free.map(({ category, spent }) => (
+              <li key={category} className="flex min-h-[62px] items-center gap-3 border-t border-line first:border-0 md:nth-2:border-0">
+                <Link href={{ pathname: `/budgets/${category}`, query: monthQuery }} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-2 hover:bg-cell">
+                  {createElement(categoryIcon(category), { size: 23, strokeWidth: 1.75, className: "shrink-0", "aria-hidden": true })}
+                  <span className="min-w-0">
+                    <span className="block font-medium">{t(`categories.expense.${category}`)}</span>
+                    <span className="num block text-detail text-ink-soft">{spent ? fmt(spent) : t("budgets.noSpending")}</span>
+                  </span>
+                </Link>
+                <BudgetSheetButton link category={category} spent={spent} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
-      {overview.rows.length ? null : (
-        <EmptyState icon={ChartPie} title={t("empty", { month: formatDay(`${month}-01`, locale, { month: "long" }).toLowerCase() })} />
+      {entries.length || limited.length ? null : (
+        <EmptyState icon={ChartPie} title={t("budgets.empty", { month: formatDay(`${month}-01`, locale, { month: "long" }).toLowerCase() })} />
       )}
-    </div>
+    </Page>
   );
 }

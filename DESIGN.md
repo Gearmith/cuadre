@@ -6,80 +6,52 @@ Fuente de verdad del diseño. Leer antes de tocar cualquier pantalla y mantener 
 
 De "hacer el cuadre" o "cuadrar caja": revisar al final del día si la plata cuadra. Corto, de uso cotidiano en Latinoamérica, y no estorba en inglés. Se escribe siempre "Cuadre" (con mayúscula inicial), sin traducir (`translate="no"`).
 
-## Dirección: "Billete"
+## Dirección: "Cuadre reimaginado"
 
-Inspirada en los billetes colombianos: papel de seguridad, tramas de líneas finas (guilloché), tinta verde profunda, oro y cifras grandes y condensadas. Atrevida pero legible.
-
-El elemento memorable es **el billete**: el saldo total y cada cuenta se imprimen como billetes, con su color, su trama y su roseta. Siempre se ven igual en modo claro y oscuro: son "objetos impresos". Todo lo demás (listas, formularios) es papel de seguridad sobrio para que los billetes resalten.
+Fondo limpio, cifras muy grandes y un verde profundo con grabado de billete (guilloché). La plata se lee de un vistazo; lo demás se aparta.
 
 Principios:
-1. **El billete manda.** Saldo total y cuentas = billetes con trama. Ningún otro elemento lleva trama.
-2. **Cifras como en un billete.** Bricolage Grotesque condensada (ancho 78), peso 700–800, números tabulares, tamaños grandes.
-3. **El color significa algo.** Verde = entra, coral/ladrillo = sale, oro = acción principal y destacado. Movimientos entre cuentas en tinta neutra. El signo (+ / −) siempre acompaña al color.
-4. **Filas, no tarjetas,** para la lista de movimientos: renglones en una hoja de papel de seguridad.
-5. **Celular primero.** Navegación inferior en celular (5 destinos), lateral en escritorio. Botón flotante "+" sólo en Resumen, Movimientos y Cuentas.
+1. **La cifra manda.** Cada pantalla abre con un número grande y una frase que lo explica ("Hoy salieron $18.000. En el mes vas ganando $2.400.400").
+2. **Verde de marca y tarjetas de color.** El Resumen va sobre verde; cada cuenta es una tarjeta de su color. Sólo ahí hay grabado (roseta y ondas), y nunca detrás de textos ni cifras.
+3. **Listas sobre el fondo,** separadas por líneas. Las celdas grises (`bg-cell`) agrupan algo que se toca o se configura.
+4. **El color no es la única señal.** Lo que entra va en verde y con "+". Lo que sale va en tinta y con "−". Los avisos llevan ícono y texto.
+5. **Una mano.** Hojas desde abajo, teclado propio para montos y botón de agregar siempre a la vista.
 
-## Paleta (interfaz)
+## Colores
 
 Tokens CSS en `src/app/globals.css`. Nunca hex sueltos en componentes.
 
-| Token | Claro (papel de seguridad) | Oscuro (bóveda) | Uso |
-|---|---|---|---|
-| `--bg` | `#E9EFE6` | `#0A2622` | Fondo |
-| `--surface` | `#F7FAF4` | `#0F332D` | Hojas, paneles, diálogos |
-| `--surface-2` | `#DCE6D9` | `#164139` | Campos, hover, chips |
-| `--line` | `#BFCFBF` | `#265248` | Divisiones |
-| `--ink` | `#0E2B26` | `#F1EAD6` | Texto principal |
-| `--ink-soft` | `#4A5F58` | `#AFC0B4` | Texto secundario (≥ 4.5:1) |
-| `--primary` | `#0F3D36` | `#E7A93B` | Botón principal (verde billete / oro) |
-| `--on-primary` | `#F1EAD6` | `#1B1404` | Texto sobre botón principal |
-| `--gold` | `#8A5A0B` | `#E7A93B` | Destacados, enlaces, foco |
-| `--income` | `#1B6E45` | `#7FD6A4` | Entra, "me deben" |
-| `--expense` | `#B0412A` | `#FF8F72` | Sale, "debo" |
-| `--warn` | `#8A5A0B` | `#FFC861` | Vencidas |
-| `--danger` | `#A3301C` | `#FF9A80` | Destructivo |
+| Utilidad | Uso |
+|---|---|
+| `bg`, `cell`, `cell-hover`, `up` | Fondo, celda, celda al pasar el mouse, opción elegida de un selector |
+| `ink`, `ink-soft` | Texto principal y secundario (contraste ≥ 4.5:1) |
+| `line`, `rail` | Separadores; bordes de campos y rieles (≥ 3:1) |
+| `primary`, `on-primary` | Acción principal, enlaces, foco, avance |
+| `income`, `warn`, `danger` y sus `*-tint` | Entra o va bien; cerca del límite; se pasó, venció o elimina |
 
-## Billetes (colores de cuenta)
-
-Cada cuenta elige un color. El billete del total siempre es **verde**.
-
-| Clave | Fondo | Tinta | Trama |
-|---|---|---|---|
-| `green` | `#0F3D36` | `#F1EAD6` | `#E7A93B` |
-| `blue` | `#16395C` | `#EAF0F7` | `#8FC1E3` |
-| `purple` | `#3D2A62` | `#EFE7FB` | `#C4A8F5` |
-| `red` | `#6A2422` | `#F8E7E0` | `#F0A27E` |
-| `gold` | `#5C430F` | `#FBF0D6` | `#F2C95C` |
-| `slate` | `#2B3441` | `#E8ECF1` | `#9FB3C8` |
-
-Trama: ondas sinusoidales finas (1px, 12–18% de opacidad) + una roseta guilloché en la esquina. Componente `src/components/banknote.tsx`.
+- `.surface-green`: verde de marca. `.on-green`: vuelve blancos los mismos componentes cuando van sobre verde o sobre una tarjeta.
+- `.surface-card` + `.card-{green,blue,purple,red,gold,slate}`: color de cada cuenta. Son iguales en claro y oscuro.
+- `.glass`: sólo barra flotante, botones redondos sobre contenido y el control de la curva.
 
 ## Tipografía
 
-- **Bricolage Grotesque** (`--font-display`): títulos y cifras. `font-variation-settings: "wdth" 78`, pesos 600–800, `tabular-nums`.
-- **Figtree** (`--font-sans`): texto, etiquetas, formularios. 400 / 600.
-- Escala (rem): 0.8125 · 0.875 · 1 · 1.125 · 1.5 · 2 · 3 (total en celular) · 4 (total en escritorio).
-- Sentence case. Sin mayúsculas sostenidas salvo el nombre de la cuenta impreso en el billete (rótulo de billete, tracking 0.08em).
+- **Inter** (`--font-inter`) para todo. `.figure` para cifras grandes (600, tracking −0.045em) y `.num` para cifras en filas; ambas tabulares.
+- Escala: `text-amount` 58 · `text-hero` 50 · `text-display` 46 · `text-title` 34 · `text-section` 22 · `text-body` 17 · `text-support` 15 · `text-detail` 14. Una cifra larga baja de tamaño, nunca se corta.
+- Mayúscula sólo inicial. El símbolo va pegado al monto: "$38.500".
 
-## Espaciado, radios y sombras
+## Espacio, radios y movimiento
 
-- Base 4px. Escala: 4, 8, 12, 16, 20, 24, 32, 48.
-- Margen lateral 16px celular / 32px escritorio. Ancho máximo 1040px.
-- Radios: 8px campos y botones · 14px hojas y diálogos · 18px billetes · 999px chips y botón flotante.
-- Sombras: los billetes llevan `--shadow-note` (sombra larga y suave, como papel sobre mesa). Diálogos y botón flotante `--shadow-float`. Hojas sin sombra, con borde.
-
-## Movimiento
-
-- 150ms hover/focus, 200ms entrada de diálogos, 150ms salida.
-- Billetes enlazados: al pasar el mouse se levantan 2px (`translateY`). Sin animaciones automáticas.
-- Respetar `prefers-reduced-motion`.
+- Margen lateral 20px en celular. En computador la cabecera va sobre verde y el contenido en un panel de radio 28px, máximo 1320px.
+- Radios: `rounded-field` 14 · `rounded-card` 20 · `rounded-cell` 22 · `rounded-sheet` 36 · botones redondos completos.
+- Todo lo que se toca mide al menos 44px.
+- Hover y foco 150ms; hojas 380ms; tarjetas que se reordenan 450ms. Se respeta `prefers-reduced-motion`.
 
 ## Modelo: cuentas
 
 - **Cuenta** (`bank`), **Efectivo** (`cash`), **Tarjeta de crédito** (`credit`, saldo normalmente negativo) y **Bolsillo o cajita** (`pocket`, siempre dentro de otra cuenta).
 - Saldo de cuenta = saldo inicial + ingresos − gastos + lo que entra por movimientos − lo que sale.
 - **Tienes en total** = suma de todas las cuentas (las tarjetas restan).
-- En el Resumen, cada billete muestra por defecto lo **disponible** (sin bolsillos). El botón "Incluir bolsillos" (chip con alcancía, `aria-pressed`) cambia a la cuenta más sus bolsillos. Componente `src/components/accounts-view.tsx`.
+- En el Resumen y en Cuentas, cada tarjeta muestra lo **disponible**. El botón "Incluir bolsillos" (`accounts-view.tsx`) cambia a la cuenta más sus bolsillos. Al abrirla se ve lo **disponible** y cada bolsillo.
 - **Mover plata** entre cuentas no es gasto ni ingreso: no cambia el total ni el balance del día/mes.
 
 - **Meta de un bolsillo:** monto y, si se quiere, fecha. Con fecha se calcula cuánto guardar al mes (lo que falta ÷ meses de calendario). `src/lib/goals.ts`.
@@ -89,33 +61,48 @@ Trama: ondas sinusoidales finas (1px, 12–18% de opacidad) + una roseta guilloc
 
 - Un límite mensual por categoría de gasto, el mismo todos los meses. Los meses anteriores se comparan con los límites de hoy, y la pantalla lo dice.
 - "Te quedan" sólo cuenta el gasto de categorías con límite. Lo demás se muestra en "Sin límite".
-- Avisos: desde 85% del límite en `--warn`; al pasarse, en `--expense`. El texto siempre dice cuánto queda o cuánto se pasó.
-- En celular se abre desde "¿En qué se me va?" del Resumen; en escritorio está en el menú lateral.
+- Avisos: desde 85% del límite en `warn`; al pasarse, en `danger`. El texto siempre dice cuánto queda o cuánto se pasó.
+- En celular se abre desde la celda "Presupuesto" del Resumen; en escritorio está en el menú lateral.
 
 ## Modelo: intereses
 
 - Tasas en porcentaje. Deudas: E.A. (anual efectiva) o M.V. (mensual). Cuentas y cajitas: siempre E.A.
 - Conversión: mensual = (1 + E.A.)^(1/12) − 1. Fórmulas en `src/lib/finance.ts` (probadas con casos conocidos).
-- Deuda con tasa y cuota: plan mes a mes (sistema francés), cuotas que faltan, fecha final, intereses por pagar y simulador "¿Y si pago más?".
+- Deuda con tasa y cuota: plan mes a mes (sistema francés), cuotas que faltan, fecha final, intereses por pagar y simulador de cuota con deslizante.
 - Abono: parte a intereses (sugerida = saldo × tasa mensual) y el resto a capital. "Falta" = monto − capital pagado.
 - Rendimientos de cuentas: estimado diario, mensual y anual con el saldo de hoy, antes de impuestos. "Registrar rendimientos" abre un ingreso prellenado (categoría Inversiones).
 - Proyección: interés compuesto mensual con aporte al final de cada mes; panel "¿Qué tal voy?" (patrimonio neto, ahorro promedio, tasa de ahorro, colchón) con promedios de los últimos 3 meses completos.
-- En celular, Proyección se abre desde la tarjeta "¿Qué tal voy?" del Resumen (la barra inferior tiene 5 destinos); en escritorio está en el menú lateral.
+- En celular, Proyección se abre desde la tarjeta "¿Qué tal voy?" del Resumen; en escritorio está en el menú lateral.
 - Pesos colombianos (y CLP, ARS, PYG) se muestran sin centavos.
 
 ## Componentes clave
 
-- **Banknote:** billete con trama, roseta, rótulo (nombre en mayúsculas), cifra grande, detalle abajo (tipo, bolsillos).
-- **Ledger:** grupos por día; cabecera con fecha y neto del día; filas con ícono de categoría, categoría + cuenta/nota, monto con signo. Movimientos entre cuentas: ícono de flechas, "Bancolombia → Nu", monto en tinta neutra. La ruta ocupa hasta 2 líneas (nombres largos) y nunca ensancha la pantalla: la lista y las columnas que la contienen llevan `min-w-0` / `minmax(0, …)`.
-- **Diálogos:** nunca deben desplazarse de lado. `fieldset` con `min-inline-size: 0`, campos de fecha sin apariencia nativa (Safari en iPhone los ensancha) y grillas con `grid-cols-1` en celular.
-- **Diálogo de movimiento:** selector Gasto / Ingreso / Mover; monto grande (recibe el foco); frecuentes para repetir con un toque; nota; categoría (las más usadas primero); cuenta (chips con el color de cada billete); fecha. La nota sugiere la categoría usada la última vez, y nunca cambia una que la persona ya eligió.
-- **Buscador de movimientos:** todo vive en la URL. Los filtros van plegados y muestran los que están activos. El CSV descarga lo mismo que se está viendo, sin el tope de 300 filas.
-- **ProgressBar:** barra única para presupuesto, metas y cupo. Siempre acompañada de texto.
-- **Estados:** vacío (qué hacer), carga (esqueletos con forma), error (qué pasó + reintentar). Sin cuentas: invitación a crear las primeras con atajos (Bancolombia, Nu, Efectivo, Tarjeta).
+- **`page.tsx`:** `Page` (cabecera + contenido), `PageTitle`, `BackHeader`, `Figure`, `SectionTitle`, `Hint`. Toda pantalla nueva parte de aquí.
+- **`balance-hero.tsx`:** total, frase y curva del mes. Al deslizar o usar las flechas se ve cuánto había cada día; al soltar vuelve a hoy. Cálculo en `src/lib/day-balance.ts`.
+- **`account-stack.tsx`:** pila de tarjetas. La que se toca sube y se abre con Gasto, Ingreso y Mover.
+- **`tx-sheet.tsx`:** una sola hoja para gasto, ingreso y mover. Cuenta, fecha y nota se eligen en pasos sin perder lo escrito. La nota sugiere la categoría de la última vez y nunca cambia una ya elegida. Los días futuros no se pueden elegir.
+- **`keypad.tsx`:** monto grande y teclado propio ("000", o separador decimal si la moneda usa centavos). También acepta teclado físico y pegar.
+- **`segmented.tsx`:** selector único de opciones, con enlaces o con radios.
+- **`slider-field.tsx`:** deslizante siempre acompañado de un campo con el valor exacto.
+- **`progress-bar.tsx`:** presupuesto, metas, cupo y deudas. Al pasarse del 100 % el exceso va rayado. Siempre lleva texto.
+- **`ledger.tsx`:** movimientos por día, o `flat` para listas cortas con la fecha en cada fila.
+- **`sheet.tsx`:** `Sheet` para formularios y `ConfirmDialog` para confirmar algo que no se deshace. Nunca se desplazan de lado.
+- **Buscador:** todo vive en la URL. El CSV descarga lo mismo que se ve, sin el tope de 300 filas.
+- **Estados:** vacío (qué hacer), carga (esqueletos con forma), error (qué pasó y reintentar).
+
+## Navegación
+
+Celular: barra flotante con Resumen, Movimientos, Cuentas y Deudas, más el botón de agregar. Presupuesto, Proyección y Ajustes se abren desde el Resumen. Computador: menú lateral con todo.
+
+## App instalada en iPhone
+
+- **Barra de la hora y la batería:** estilo `default`, con el color que declara `ClockStrip`: verde en Resumen y entrada, fondo en lo demás. Con `black-translucent` iOS 26 difumina la parte de arriba.
+- **Pantalla de inicio:** el logo centrado sobre blanco o negro según el sistema. Primero la imagen de iOS (`/splash/…`, una por tamaño de iPhone, en `src/lib/launch-screens.ts`) y luego `Splash` con el logo en el mismo punto, hasta que la app responde.
+- Al cambiar el ícono, regenerar `public/icons/launch-mark.png` y `src/app/launch-mark.css`. iOS sólo toma los cambios al volver a agregar la app a la pantalla de inicio.
 
 ## Ícono de la app
 
-Sello guilloché sobre verde billete: anillo exterior dorado de líneas entrelazadas, anillo interior color papel, centro dorado y ondas de fondo. Archivos: `src/app/icon.svg` (favicon simplificado), `src/app/apple-icon.png`, `public/icons/` (192, 512 y versión adaptable para Android) y `src/app/manifest.ts`.
+Sello guilloché sobre verde: `src/app/icon.svg`, `src/app/apple-icon.png`, `public/icons/` y `src/app/manifest.ts`.
 
 ## Íconos
 

@@ -38,6 +38,12 @@ export function shiftMonth(month: string, delta: number) {
   return d.toISOString().slice(0, 7);
 }
 
+export function shiftDay(isoDate: string, delta: number) {
+  const d = new Date(`${isoDate}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
 function localeTag(locale: string) {
   return locale === "es" ? "es-CO" : "en-US";
 }
@@ -58,4 +64,10 @@ export function formatDay(isoDate: string, locale: string, opts: Intl.DateTimeFo
 
 export function formatShortDate(isoDate: string, locale: string) {
   return formatDay(isoDate, locale, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** "21 dic" o "Dec 21", para filas y ejes. */
+export function formatDayMonth(isoDate: string, locale: string) {
+  const text = formatDay(isoDate, locale, { day: "numeric", month: "short" });
+  return locale === "es" ? text.toLowerCase().replace(" de ", " ") : text;
 }

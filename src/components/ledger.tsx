@@ -2,7 +2,7 @@ import { ArrowLeftRight } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { accountLabel } from "@/lib/accounts";
 import { categoryIcon } from "@/lib/categories";
-import { formatDay } from "@/lib/dates";
+import { formatDay, formatDayMonth, shiftDay } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import type { Account, Entry } from "@/lib/types";
 import { Money } from "./money";
@@ -15,6 +15,10 @@ type Props = {
   currency: string;
   today: string;
   headingLevel?: "h2" | "h3";
+  /** Sin agrupar por día: la fecha va en cada fila. Para listas cortas. */
+  flat?: boolean;
+  /** Todas son de la misma categoría: el título de cada fila es la nota. */
+  byNote?: boolean;
   /** En la página de una cuenta: los movimientos entre cuentas se ven como + o − para esa cuenta. */
   focusAccountId?: string;
 };
@@ -40,8 +44,8 @@ function groupByDay(entries: Entry[], focusAccountId?: string) {
   return [...groups.entries()];
 }
 
-/** Lista de movimientos agrupada por día, como los renglones de una libreta. */
-export async function Ledger({ entries, accounts, locale, currency, today, headingLevel: Heading = "h3", focusAccountId }: Props) {
+/** Lista de movimientos agrupada por día. */
+export async function Ledger({ entries, accounts, locale, currency, today, headingLevel: Heading = "h3", flat = false, byNote = false, focusAccountId }: Props) {
   const t = await getTranslations();
   const byId = new Map(accounts.map((a) => [a.id, a]));
   const name = (id: string | null) => {
@@ -57,89 +61,69 @@ export async function Ledger({ entries, accounts, locale, currency, today, headi
     return sameFamily ? { from: from.name, to: to.name } : { from: name(fromId), to: name(toId) };
   };
 
+  const renderRow = (entry: Entry) => {
+    const day = flat && entry.occurred_on !== today ? formatDayMonth(entry.occurred_on, locale) : null;
+    if (entry.kind === "transfer") {
+      const signed = effect(entry, focusAccountId);
+      return (
+        <li key={`tr-${entry.id}`} className="border-t border-line in-data-flat:first:border-0">
+          <EditEntryButton
+            entry={entry}
+            label={t("tx.editTransferRow", { amount: formatMoney(entry.amount, locale, currency), from: name(entry.from_account_id), to: name(entry.to_account_id) })}
+          >
+            <ArrowLeftRight size={23} strokeWidth={1.75} className="shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 font-medium break-words">{t("tx.transferRow", routeNames(entry.from_account_id, entry.to_account_id))}</span>
+              <span className="block truncate text-detail text-ink-soft">{[day, entry.note || t("tx.transfers")].filter(Boolean).join(" · ")}</span>
+            </span>
+            <Money value={signed || entry.amount} locale={locale} currency={currency} tone={signed ? "signed" : "plain"} className={signed ? "" : "text-ink-soft"} />
+          </EditEntryButton>
+        </li>
+      );
+    }
+    const Icon = categoryIcon(entry.category);
+    const categoryLabel = t(`categories.${entry.type}.${entry.category}`);
+    const isIncome = entry.type === "income";
+    const sub = [day, byNote ? null : entry.note, focusAccountId ? null : name(entry.account_id)].filter(Boolean).join(" · ");
+    return (
+      <li key={entry.id} className="border-t border-line in-data-flat:first:border-0">
+        <EditEntryButton
+          entry={entry}
+          label={t("tx.editRow", { category: categoryLabel, amount: formatMoney(isIncome ? entry.amount : -entry.amount, locale, currency, true) })}
+        >
+          <Icon size={23} strokeWidth={1.75} className="shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium">{(byNote && entry.note) || categoryLabel}</span>
+            {sub ? <span className="block truncate text-detail text-ink-soft">{sub}</span> : null}
+          </span>
+          <Money value={entry.amount} locale={locale} currency={currency} tone={isIncome ? "income" : "expense"} />
+        </EditEntryButton>
+      </li>
+    );
+  };
+
+  if (flat) {
+    return (
+      <ul data-flat className="w-full min-w-0">
+        {entries.map(renderRow)}
+      </ul>
+    );
+  }
+
   return (
-    <div className="flex w-full min-w-0 max-w-full flex-col gap-4">
+    <div className="flex w-full max-w-full min-w-0 flex-col gap-6">
       {groupByDay(entries, focusAccountId).map(([day, { net, items }]) => (
-        <section key={day} id={`day-${day}`} aria-labelledby={`h-${day}`} className="scroll-mt-20 overflow-hidden rounded-panel border border-line bg-surface">
-          <header className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-2.5">
-            <Heading id={`h-${day}`} className="font-display text-[0.9375rem] font-semibold">
-              {day === today ? t("summary.today") : formatDay(day, locale)}
+        <section key={day} id={`day-${day}`} aria-labelledby={`h-${day}`} className="scroll-mt-20">
+          <header className="flex items-baseline justify-between gap-3 pb-1.5">
+            <Heading id={`h-${day}`} className="font-semibold">
+              {day === today ? t("summary.today") : day === shiftDay(today, -1) ? t("tx.yesterday") : formatDay(day, locale, { weekday: "long", day: "numeric", month: day.slice(0, 7) === today.slice(0, 7) ? undefined : "short" })}
             </Heading>
-            <span className="text-sm">
+            <span className="text-support text-ink-soft">
               <span className="sr-only">{t("tx.dayNet")}: </span>
-              <Money value={net} locale={locale} currency={currency} tone="signed" className="font-semibold" />
+              <span className="num">{formatMoney(net, locale, currency, true)}</span>
             </span>
           </header>
-          <ul className="divide-y divide-line">
-            {items.map((entry) => {
-              if (entry.kind === "transfer") {
-                const route = t("tx.transferRow", routeNames(entry.from_account_id, entry.to_account_id));
-                const signed = effect(entry, focusAccountId);
-                return (
-                  <li key={`tr-${entry.id}`}>
-                    <EditEntryButton
-                      entry={entry}
-                      label={t("tx.editTransferRow", {
-                        amount: formatMoney(entry.amount, locale, currency),
-                        from: name(entry.from_account_id),
-                        to: name(entry.to_account_id),
-                      })}
-                    >
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-dashed border-line text-ink-soft" aria-hidden>
-                        <ArrowLeftRight size={18} strokeWidth={1.75} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="line-clamp-2 font-semibold break-words">{route}</span>
-                        <span className="block truncate text-sm text-ink-soft">{entry.note || t("tx.transfers")}</span>
-                      </span>
-                      <Money
-                        value={signed || entry.amount}
-                        locale={locale}
-                        currency={currency}
-                        tone={signed ? "signed" : "plain"}
-                        className="text-lg font-semibold text-ink-soft"
-                      />
-                    </EditEntryButton>
-                  </li>
-                );
-              }
-              const Icon = categoryIcon(entry.category);
-              const categoryLabel = t(`categories.${entry.type}.${entry.category}`);
-              const isIncome = entry.type === "income";
-              const sub = [entry.note, focusAccountId ? null : name(entry.account_id)].filter(Boolean).join(" · ");
-              return (
-                <li key={entry.id}>
-                  <EditEntryButton
-                    entry={entry}
-                    label={t("tx.editRow", {
-                      category: categoryLabel,
-                      amount: formatMoney(isIncome ? entry.amount : -entry.amount, locale, currency, true),
-                    })}
-                  >
-                    <span
-                      className={`flex size-10 shrink-0 items-center justify-center rounded-full ${
-                        isIncome ? "bg-income-tint text-income" : "bg-surface-2 text-ink"
-                      }`}
-                      aria-hidden
-                    >
-                      <Icon size={20} strokeWidth={1.75} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{categoryLabel}</span>
-                      {sub ? <span className="block truncate text-sm text-ink-soft">{sub}</span> : null}
-                    </span>
-                    <Money
-                      value={entry.amount}
-                      locale={locale}
-                      currency={currency}
-                      tone={isIncome ? "income" : "expense"}
-                      className="text-lg font-semibold"
-                    />
-                  </EditEntryButton>
-                </li>
-              );
-            })}
-          </ul>
+          <ul>{items.map(renderRow)}</ul>
         </section>
       ))}
     </div>

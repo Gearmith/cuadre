@@ -12,14 +12,14 @@ export async function MonthSwitcher({ month, currentMonth, locale, basePath, que
   const canGoNext = next <= currentMonth;
   const href = (m: string) => ({ pathname: basePath, query: { ...query, ...(m === currentMonth ? {} : { m }) } });
   const arrow =
-    "flex size-11 items-center justify-center rounded-full text-ink transition-colors duration-150 hover:bg-surface-2";
+    "flex size-11 items-center justify-center rounded-full transition-colors duration-150 hover:bg-cell";
 
   return (
-    <nav aria-label={formatMonth(month, locale)} className="flex items-center gap-1">
+    <nav aria-label={formatMonth(month, locale)} className="-ml-2.5 flex items-center">
       <Link href={href(prev)} className={arrow} aria-label={t("prev")}>
         <ChevronLeft size={22} strokeWidth={1.75} aria-hidden />
       </Link>
-      <span className="min-w-36 text-center font-display text-xl font-bold" aria-current="date">
+      <span className="text-center font-semibold" aria-current="date">
         {formatMonth(month, locale)}
       </span>
       {canGoNext ? (
@@ -27,7 +27,7 @@ export async function MonthSwitcher({ month, currentMonth, locale, basePath, que
           <ChevronRight size={22} strokeWidth={1.75} aria-hidden />
         </Link>
       ) : (
-        <span className={`${arrow} pointer-events-none opacity-30`} aria-hidden>
+        <span className={`${arrow} pointer-events-none opacity-35`} aria-hidden>
           <ChevronRight size={22} strokeWidth={1.75} />
         </span>
       )}

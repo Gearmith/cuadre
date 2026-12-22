@@ -8,12 +8,10 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { updateCurrency } from "@/lib/actions/auth";
 import { CURRENCIES } from "@/lib/money";
+import { RadioSegments } from "./segmented";
 import { inputClass } from "./styles";
 import { useToast } from "./toast";
 import { FormAlert, SubmitButton } from "./ui";
-
-const segment =
-  "flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[5px] px-3 text-sm font-semibold transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold";
 
 const subscribe = () => () => {};
 
@@ -27,21 +25,21 @@ export function ThemeSelect() {
     { key: "system", label: t("system"), icon: Monitor },
   ] as const;
   return (
-    <fieldset>
-      <legend className="sr-only">{t("theme")}</legend>
-      <div className="grid grid-cols-3 gap-1 rounded-field bg-surface-2 p-1">
-        {options.map(({ key, label, icon: Icon }) => {
-          const active = mounted && theme === key;
-          return (
-            <label key={key} className={`${segment} flex-col gap-1 py-2 sm:flex-row sm:gap-2 sm:py-0 ${active ? "bg-surface text-ink shadow-sm" : "text-ink-soft hover:text-ink"}`}>
-              <input type="radio" name="theme" value={key} checked={active} onChange={() => setTheme(key)} className="sr-only" />
-              <Icon size={18} strokeWidth={1.75} aria-hidden />
-              <span>{label}</span>
-            </label>
-          );
-        })}
-      </div>
-    </fieldset>
+    <RadioSegments
+      name="theme"
+      legend={t("theme")}
+      value={mounted ? (theme as (typeof options)[number]["key"]) : undefined}
+      options={options.map(({ key, label, icon: Icon }) => ({
+        value: key,
+        label: (
+          <span className="flex flex-col items-center gap-0.5 py-1.5 sm:flex-row sm:gap-2">
+            <Icon size={18} strokeWidth={1.75} aria-hidden />
+            {label}
+          </span>
+        ),
+      }))}
+      onChange={setTheme}
+    />
   );
 }
 
@@ -53,24 +51,13 @@ export function LanguageSelect() {
   const router = useRouter();
   const pathname = usePathname();
   return (
-    <fieldset>
-      <legend className="sr-only">{t("language")}</legend>
-      <div className="grid grid-cols-2 gap-1 rounded-field bg-surface-2 p-1">
-        {routing.locales.map((l) => (
-          <label key={l} lang={l} className={`${segment} ${l === locale ? "bg-surface text-ink shadow-sm" : "text-ink-soft hover:text-ink"}`}>
-            <input
-              type="radio"
-              name="language"
-              value={l}
-              checked={l === locale}
-              onChange={() => router.replace(pathname, { locale: l })}
-              className="sr-only"
-            />
-            {LANGUAGE_NAMES[l]}
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    <RadioSegments
+      name="language"
+      legend={t("language")}
+      value={locale}
+      options={routing.locales.map((l) => ({ value: l as string, label: LANGUAGE_NAMES[l], lang: l }))}
+      onChange={(l) => router.replace(pathname, { locale: l as (typeof routing.locales)[number] })}
+    />
   );
 }
 
@@ -109,7 +96,7 @@ export function CurrencyForm({ current }: { current: string }) {
           {t("settings.saveCurrency")}
         </SubmitButton>
       </div>
-      <p id="currency-hint" className="text-sm text-ink-soft">
+      <p id="currency-hint" className="text-detail text-ink-soft">
         {t("settings.currencyHint")}
       </p>
       {state.error ? <FormAlert tone="error">{t(state.error)}</FormAlert> : null}
