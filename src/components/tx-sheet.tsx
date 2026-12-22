@@ -1,13 +1,14 @@
 "use client";
 
-import { ArrowLeftRight, Plus } from "lucide-react";
+import { ArrowLeftRight, Plus, Repeat2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
-  createContext, use, useActionState, useCallback, useEffect, useMemo, useRef, useState, type ReactNode,
+  createContext, use, useActionState, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode,
 } from "react";
 import { Link, usePathname } from "@/i18n/navigation";
 import { deleteTransaction, deleteTransfer, saveTransaction, saveTransfer } from "@/lib/actions/transactions";
 import { CATEGORIES } from "@/lib/categories";
+import { categoryForNote } from "@/lib/entry-hints";
 import { amountToInput, parseAmount } from "@/lib/money";
 import type { Entry, Transaction, Transfer, TxType } from "@/lib/types";
 import { AccountPicker, orderedAccounts } from "./account-picker";
@@ -21,7 +22,7 @@ import { Field, FormAlert, SubmitButton, useFocusFirstError } from "./ui";
 type Mode = TxType | "transfer";
 
 /** Valores sugeridos al abrir el formulario (p. ej. "Registrar rendimientos"). */
-export type EntryPreset = { amount?: number; category?: string; note?: string };
+export type EntryPreset = { amount?: number; category?: string; note?: string; toAccountId?: string };
 
 type SheetState = {
   session: number;
@@ -86,6 +87,15 @@ export function TxSheetProvider({ children }: { children: ReactNode }) {
     [],
   );
   const close = useCallback(() => setOpen(false), []);
+
+  // Atajo del ícono instalado ("Agregar gasto"): abre el formulario al entrar.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("add") !== "expense") return;
+    url.searchParams.delete("add");
+    window.history.replaceState(null, "", url);
+    api.openNew("expense");
+  }, [api]);
 
   const editing = state?.tx ?? state?.transfer;
   const mode = state?.mode ?? "expense";
@@ -162,7 +172,7 @@ function EntryForm({ state, onDone, onModeChange }: { state: NonNullable<SheetSt
       ) : null}
 
       {mode === "transfer" ? (
-        <TransferForm transfer={state.transfer} defaultFrom={state.accountId} onDone={onDone} amount={amount} setAmount={setAmount} />
+        <TransferForm transfer={state.transfer} defaultFrom={state.accountId} preset={state.preset} onDone={onDone} amount={amount} setAmount={setAmount} />
       ) : (
         <TxForm
           key={mode}
@@ -204,6 +214,7 @@ function AmountField({ value, onChange, error, tone, autoFocus }: { value: strin
           inputMode="decimal"
           autoComplete="off"
           autoFocus={autoFocus}
+          data-autofocus={autoFocus || undefined}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="0"
@@ -226,9 +237,19 @@ function TxForm({
   setAmount,
 }: { type: TxType; tx: Transaction | null; defaultAccount?: string; preset?: EntryPreset; onDone: () => void } & AmountProps) {
   const t = useTranslations();
-  const { locale, today, accounts } = usePrefs();
+  const { locale, today, accounts, hints } = usePrefs();
+  const { openNew } = useTxSheet();
+  const money = useMoney();
   const active = orderedAccounts(accounts, tx?.account_id);
   const [category, setCategory] = useState(tx?.category ?? preset?.category ?? "");
+  const [note, setNote] = useState(tx?.note ?? preset?.note ?? "");
+  // La sugerencia por nota nunca cambia una categoría que la persona ya eligió.
+  const [suggesting, setSuggesting] = useState(!category);
+  // El orden se fija al abrir: que los botones no se muevan bajo el dedo.
+  const [{ categories: used, repeats, notes }] = useState(hints[type]);
+  const rank = (key: string) => (used.includes(key) ? used.indexOf(key) : used.length);
+  const categories = [...CATEGORIES[type]].sort((a, b) => rank(a.key) - rank(b.key));
+  const notesId = useId();
   const [accountId, setAccountId] = useState(() => {
     if (tx?.account_id) return tx.account_id;
     const preferred = defaultAccount ?? readLastAccount();
@@ -257,12 +278,65 @@ function TxForm({
 
         <AmountField value={amount} onChange={setAmount} error={err("amount")} tone={type === "income" ? "text-income" : "text-expense"} autoFocus={!tx} />
 
-        <AccountPicker name="account_id" legend={t("tx.account")} value={accountId} onChange={setAccountId} accounts={accounts} error={err("account_id")} />
+        {!tx && !preset && repeats.length ? (
+          <div role="group" aria-labelledby={`${notesId}-repeats`}>
+            <p id={`${notesId}-repeats`} className="mb-1.5 text-sm font-semibold">
+              {t("tx.repeats")}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {repeats.map((r) => (
+                <button
+                  key={`${r.category}|${r.note}`}
+                  type="button"
+                  onClick={() => {
+                    setAmount(amountToInput(r.amount, locale));
+                    setNote(r.note);
+                    setCategory(r.category);
+                    setSuggesting(false);
+                    if (!defaultAccount && active.some((a) => a.id === r.accountId)) setAccountId(r.accountId!);
+                  }}
+                  className="flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-full border border-dashed border-line px-3.5 text-sm font-semibold transition-colors duration-150 hover:bg-surface-2"
+                >
+                  <span className="truncate">{r.note}</span>
+                  <span className="num shrink-0 text-ink-soft">{money(r.amount)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <Field label={t("tx.note")}>
+          {(p) => (
+            <>
+              <input
+                {...p}
+                name="note"
+                maxLength={200}
+                list={notesId}
+                autoComplete="off"
+                value={note}
+                onChange={(e) => {
+                  setNote(e.target.value);
+                  if (!suggesting) return;
+                  const match = categoryForNote(notes, e.target.value);
+                  if (match) setCategory(match);
+                }}
+                placeholder={t("tx.notePlaceholder")}
+                className={inputClass}
+              />
+              <datalist id={notesId}>
+                {notes.map((n) => (
+                  <option key={n.key} value={n.note} />
+                ))}
+              </datalist>
+            </>
+          )}
+        </Field>
 
         <fieldset className="flex flex-col gap-2" aria-describedby={err("category") ? "cat-err" : undefined}>
           <legend className="mb-1.5 text-sm font-semibold">{t("tx.category")}</legend>
           <div className="flex flex-wrap gap-2">
-            {CATEGORIES[type].map(({ key, icon: Icon }) => {
+            {categories.map(({ key, icon: Icon }) => {
               const selected = category === key;
               return (
                 <label
@@ -271,7 +345,7 @@ function TxForm({
                     selected ? "border-primary bg-primary text-on-primary" : "border-line bg-surface text-ink hover:bg-surface-2"
                   }`}
                 >
-                  <input type="radio" name="category" value={key} checked={selected} onChange={() => setCategory(key)} className="sr-only" />
+                  <input type="radio" name="category" value={key} checked={selected} onChange={() => { setCategory(key); setSuggesting(false); }} className="sr-only" />
                   <Icon size={18} strokeWidth={1.75} aria-hidden />
                   {t(`categories.${type}.${key}`)}
                 </label>
@@ -285,14 +359,11 @@ function TxForm({
           ) : null}
         </fieldset>
 
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <Field label={t("tx.date")} error={err("occurred_on")}>
-            {(p) => <input {...p} type="date" name="occurred_on" defaultValue={tx?.occurred_on ?? today} className={inputClass} required />}
-          </Field>
-          <Field label={t("tx.note")}>
-            {(p) => <input {...p} name="note" maxLength={200} defaultValue={tx?.note ?? preset?.note ?? ""} placeholder={t("tx.notePlaceholder")} className={inputClass} />}
-          </Field>
-        </div>
+        <AccountPicker name="account_id" legend={t("tx.account")} value={accountId} onChange={setAccountId} accounts={accounts} error={err("account_id")} />
+
+        <Field label={t("tx.date")} error={err("occurred_on")}>
+          {(p) => <input {...p} type="date" name="occurred_on" defaultValue={tx?.occurred_on ?? today} className={inputClass} required />}
+        </Field>
 
         {state.error ? <FormAlert tone="error">{t(state.error)}</FormAlert> : null}
 
@@ -300,6 +371,17 @@ function TxForm({
           {t(type === "income" ? "tx.saveIncome" : "tx.saveExpense")}
         </SubmitButton>
       </form>
+
+      {tx ? (
+        <button
+          type="button"
+          className={`${buttonStyles.secondary} w-full`}
+          onClick={() => openNew(tx.type, tx.account_id ?? undefined, { amount: tx.amount, category: tx.category, note: tx.note ?? "" })}
+        >
+          <Repeat2 size={18} strokeWidth={1.75} aria-hidden />
+          {t("tx.repeat")}
+        </button>
+      ) : null}
 
       {tx ? (
         <ConfirmDelete
@@ -314,12 +396,12 @@ function TxForm({
   );
 }
 
-function TransferForm({ transfer, defaultFrom, onDone, amount, setAmount }: { transfer: Transfer | null; defaultFrom?: string; onDone: () => void } & AmountProps) {
+function TransferForm({ transfer, defaultFrom, preset, onDone, amount, setAmount }: { transfer: Transfer | null; defaultFrom?: string; preset?: EntryPreset; onDone: () => void } & AmountProps) {
   const t = useTranslations();
   const { locale, today, accounts } = usePrefs();
   const active = orderedAccounts(accounts);
-  const [from, setFrom] = useState(transfer?.from_account_id ?? (active.some((a) => a.id === defaultFrom) ? defaultFrom! : active[0]?.id ?? ""));
-  const [to, setTo] = useState(transfer?.to_account_id ?? "");
+  const [from, setFrom] = useState(transfer?.from_account_id ?? (active.some((a) => a.id === defaultFrom) ? defaultFrom! : active.find((a) => a.id !== preset?.toAccountId)?.id ?? ""));
+  const [to, setTo] = useState(transfer?.to_account_id ?? preset?.toAccountId ?? "");
   const [state, formAction] = useActionState(saveTransfer, {});
   const formRef = useRef<HTMLFormElement>(null);
   useFocusFirstError(formRef, state.fieldErrors);
@@ -384,7 +466,7 @@ export function AddFab() {
   const { openNew } = useTxSheet();
   const pathname = usePathname();
   // En Deudas y Ajustes un "+" de gasto confundiría.
-  if (pathname !== "/" && !pathname.startsWith("/transactions") && !pathname.startsWith("/accounts")) return null;
+  if (pathname !== "/" && !pathname.startsWith("/transactions") && !pathname.startsWith("/budgets") && !pathname.startsWith("/accounts")) return null;
   const accountId = pathname.startsWith("/accounts/") ? pathname.split("/")[2] : undefined;
   return (
     <button
@@ -471,6 +553,17 @@ export function RegisterYieldButton({ accountId, amount, note }: { accountId: st
     >
       <Plus size={18} strokeWidth={1.75} aria-hidden className="text-income" />
       {t("registerYield")}
+    </button>
+  );
+}
+
+/** Abre "Mover plata" con el destino (y si se sabe, el monto) ya puestos. */
+export function MoveMoneyButton({ to, from, amount, label }: { to: string; from?: string; amount?: number; label: string }) {
+  const { openNew } = useTxSheet();
+  return (
+    <button type="button" className={buttonStyles.secondary} onClick={() => openNew("transfer", from, { toAccountId: to, amount })}>
+      <ArrowLeftRight size={18} strokeWidth={1.75} aria-hidden />
+      {label}
     </button>
   );
 }

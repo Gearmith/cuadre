@@ -1,12 +1,13 @@
 "use client";
 
 import { createContext, use, type ReactNode } from "react";
+import type { EntryHints } from "@/lib/entry-hints";
 import { formatMoney } from "@/lib/money";
 import type { Account } from "@/lib/types";
 
 export type AccountLite = Pick<Account, "id" | "name" | "kind" | "parent_id" | "color" | "archived">;
 
-type Prefs = { locale: string; currency: string; today: string; accounts: AccountLite[] };
+type Prefs = { locale: string; currency: string; today: string; accounts: AccountLite[]; hints: EntryHints };
 
 const PrefsContext = createContext<Prefs | null>(null);
 
