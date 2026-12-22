@@ -3,10 +3,10 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
-import { Link } from "@/i18n/navigation";
 import { curvePath } from "@/lib/day-balance";
 import { formatDay, formatDayMonth, formatMonth, monthRange, shiftMonth } from "@/lib/dates";
 import { Rose } from "./guilloche";
+import { LiveLink, useLiveNav } from "./live-nav";
 import { useMoney, usePrefs } from "./prefs";
 
 /** Total, frase del día y curva del mes. Al deslizar sobre la curva se ve cuánto había cada día. */
@@ -29,10 +29,16 @@ export function BalanceHero({
   const t = useTranslations();
   const { locale, today } = usePrefs();
   const money = useMoney();
+  // Mientras llega otro mes: título y fechas del mes pedido, y la cifra y la curva atenuadas.
+  const { target } = useLiveNav();
+  const shownMonth = target ? (target.query.m ?? today.slice(0, 7)) : month;
+  const waiting = target ? "animate-pulse opacity-40 motion-reduce:animate-none" : "transition-opacity duration-200";
   const isCurrent = month === today.slice(0, 7);
+  const canGoNext = shownMonth !== today.slice(0, 7);
+  const nextMonth = shiftMonth(shownMonth, 1);
   const last = balances.length;
   const [day, setDay] = useState(last);
-  const { days, end } = monthRange(month);
+  const { days } = monthRange(month);
   const { points, line, area } = curvePath(balances, days);
   const point = points[day - 1];
   const atEnd = day === last;
@@ -50,10 +56,10 @@ export function BalanceHero({
   return (
     <>
       <header className="flex min-h-11 items-center justify-between gap-3">
-        <h1 className="font-semibold">{isCurrent || !atEnd ? formatDay(iso, locale) : formatMonth(month, locale)}</h1>
+        <h1 className="font-semibold">{target ? formatMonth(shownMonth, locale) : isCurrent || !atEnd ? formatDay(iso, locale) : formatMonth(month, locale)}</h1>
         {actions}
       </header>
-      <section className="mt-3.5 flex flex-col gap-2 md:mt-5 md:flex-row md:items-end md:justify-between md:gap-10">
+      <section aria-busy={target ? true : undefined} className={`mt-3.5 flex flex-col gap-2 ${waiting} md:mt-5 md:flex-row md:items-end md:justify-between md:gap-10`}>
         <div className="min-w-0">
           <p className="md:text-[1.1875rem]">{t(!atEnd ? "summary.hadTotal" : isCurrent ? "summary.total" : "summary.endedWith")}</p>
           <p className={`figure whitespace-nowrap ${value.length > 14 ? "text-title font-semibold!" : value.length > 12 ? "text-[2.5rem] leading-[1.1]" : "text-hero"} max-[359px]:text-title md:text-[clamp(3rem,6.5vw,5.5rem)]! md:leading-[1.05]`}>{value}</p>
@@ -61,7 +67,7 @@ export function BalanceHero({
         <p className="min-h-[2.75rem] text-pretty md:mb-3 md:max-w-[300px] md:text-[1.1875rem] md:leading-[1.35]">{note}</p>
       </section>
       <section aria-label={t("summary.curve")} className="relative mt-2 md:mt-4">
-        <div className="relative h-32 md:h-56">
+        <div className={`relative h-32 md:h-56 ${waiting}`}>
           {last / days < 0.74 ? <Rose className="absolute top-5 -right-1.5 size-[88px] md:top-3 md:right-[2%] md:size-[200px]" /> : null}
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden>
             <path d={area} fill="#fff" opacity="0.12" />
@@ -94,21 +100,22 @@ export function BalanceHero({
         </div>
         <div className="mt-2 flex items-center justify-between text-detail">
           <span className="-ml-3 flex items-center">
-            <Link href={{ pathname: "/", query: { m: shiftMonth(month, -1) } }} className={arrow} aria-label={t("month.prev")}>
+            <LiveLink prefetch href={{ pathname: "/", query: { m: shiftMonth(shownMonth, -1) } }} className={arrow} aria-label={t("month.prev")}>
               <ChevronLeft size={20} aria-hidden />
-            </Link>
-            <span className="num">{shortDay(`${month}-01`)}</span>
+            </LiveLink>
+            <span className="num">{shortDay(`${shownMonth}-01`)}</span>
           </span>
-          <span className={`flex items-center ${isCurrent ? "" : "-mr-3"}`}>
-            <span className="num">{shortDay(end)}</span>
-            {isCurrent ? null : (
-              <Link
-                href={{ pathname: "/", query: shiftMonth(month, 1) === today.slice(0, 7) ? {} : { m: shiftMonth(month, 1) } }}
+          <span className={`flex items-center ${canGoNext ? "-mr-3" : ""}`}>
+            <span className="num">{shortDay(monthRange(shownMonth).end)}</span>
+            {!canGoNext ? null : (
+              <LiveLink
+                prefetch
+                href={{ pathname: "/", query: nextMonth === today.slice(0, 7) ? {} : { m: nextMonth } }}
                 className={arrow}
                 aria-label={t("month.next")}
               >
                 <ChevronRight size={20} aria-hidden />
-              </Link>
+              </LiveLink>
             )}
           </span>
         </div>

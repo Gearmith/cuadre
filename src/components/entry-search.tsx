@@ -1,15 +1,19 @@
+"use client";
+
 import { Search, SlidersHorizontal } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { useTranslations } from "next-intl";
 import Form from "next/form";
 import { accountLabel } from "@/lib/accounts";
 import { CATEGORIES } from "@/lib/categories";
-import { PERIODS, type EntryFilters } from "@/lib/entry-search";
+import { filterQuery, PERIODS, readFilters, type EntryFilters } from "@/lib/entry-search";
 import type { Account } from "@/lib/types";
+import { useLiveNav } from "./live-nav";
 import { buttonStyles, inputClass } from "./styles";
 
 /** Buscador de movimientos. Todo vive en la URL: se puede compartir, guardar o volver atrás. */
-export async function EntrySearch({ filters, accounts, month, locale }: { filters: EntryFilters; accounts: Account[]; month: string | null; locale: string }) {
-  const t = await getTranslations();
+export function EntrySearch({ filters, accounts, month, locale }: { filters: EntryFilters; accounts: Account[]; month: string | null; locale: string }) {
+  const { go } = useLiveNav();
+  const t = useTranslations();
   const byId = new Map(accounts.map((a) => [a.id, a]));
   const account = filters.accountId ? byId.get(filters.accountId) : undefined;
   const type = filters.type === "income" || (filters.category && !CATEGORIES.expense.some((c) => c.key === filters.category)) ? "income" : "expense";
@@ -24,8 +28,13 @@ export async function EntrySearch({ filters, accounts, month, locale }: { filter
   return (
     <Form
       // Los campos no controlados se reinician cuando cambian los filtros desde un enlace.
-      key={JSON.stringify(filters)}
+      key={JSON.stringify({ ...filters, type: null })}
       action={`/${locale}/transactions`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const values = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+        go({ pathname: "/transactions", query: { ...(values.m ? { m: values.m } : {}), ...filterQuery(readFilters(values)) } });
+      }}
       role="search"
       className="flex flex-col gap-3"
     >

@@ -7,8 +7,10 @@ import { BalanceHero } from "@/components/balance-hero";
 import { BudgetRow } from "@/components/budget-row";
 import { DebtRow } from "@/components/debt-row";
 import { Ledger } from "@/components/ledger";
+import { Live } from "@/components/live-nav";
 import { SectionTitle } from "@/components/page";
 import { ProgressBar } from "@/components/progress-bar";
+import { Bar, RowsSkeleton } from "@/components/skeletons";
 import { EmptyState } from "@/components/states";
 import { textLink } from "@/components/styles";
 import { AddButtons } from "@/components/tx-sheet";
@@ -16,7 +18,7 @@ import { FormAlert } from "@/components/ui";
 import { Link } from "@/i18n/navigation";
 import { groupAccounts } from "@/lib/accounts";
 import { budgetOverview, NEAR_LIMIT } from "@/lib/budgets";
-import { getAccounts, getBudgets, getDebts, getEntries, getPrefs, getTotals } from "@/lib/data";
+import { getAccounts, getBudgets, getDebts, getEntries, getPrefs, getToday, getTotals } from "@/lib/data";
 import { formatDay, isMonthKey, monthOf, monthRange } from "@/lib/dates";
 import { dayBalances } from "@/lib/day-balance";
 import { formatMoney } from "@/lib/money";
@@ -28,14 +30,21 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SummaryPage({ searchParams }: PageProps<"/[locale]">) {
-  const [{ m, password }, locale, prefs, t] = await Promise.all([searchParams, getLocale(), getPrefs(), getTranslations()]);
-  const currentMonth = monthOf(prefs.today);
+  const [{ m, password }, today] = await Promise.all([searchParams, getToday()]);
+  const currentMonth = monthOf(today);
   const month = isMonthKey(m) && m <= currentMonth ? m : currentMonth;
   const isCurrentMonth = month === currentMonth;
   const { start, end } = monthRange(month);
 
   // Sin fecha final: para saber cuánto había cada día hay que deshacer todo lo posterior.
-  const [totals, since, debts, accounts, budgets] = await Promise.all([getTotals(), getEntries({ start }), getDebts(), getAccounts(), getBudgets()]);
+  const [locale, prefs, t, totals, since, debts, accounts, budgets] = await Promise.all([
+    getLocale(),
+    getPrefs(),
+    getTranslations(),
+    getTotals(),
+    getEntries({ start }), getDebts(), getAccounts(),
+    getBudgets(),
+  ]);
 
   const entries = since.filter((e) => e.occurred_on <= end);
   const isTx = (e: (typeof since)[number]) => e.kind === "tx";
@@ -114,33 +123,35 @@ export default async function SummaryPage({ searchParams }: PageProps<"/[locale]
             )}
           </section>
 
-          <Link href={{ pathname: "/budgets", query: monthQuery }} className="block rounded-cell bg-cell px-4 py-3.5 transition-colors duration-150 hover:bg-cell-hover md:hidden">
-            <span className="flex items-center justify-between gap-3 font-semibold">
-              <span className="flex items-center gap-2.5">
-                <ChartPie size={22} strokeWidth={1.75} aria-hidden />
-                {t("budgets.title")}
-              </span>
-              <ChevronRight size={20} aria-hidden />
-            </span>
-            {overview.limit ? (
-              <>
-                <ProgressBar className="mt-3 mb-2" percent={budgetPercent} label={t("budgets.progress", { percent: budgetPercent })} tone={budgetLeft < 0 ? "over" : budgetPercent >= NEAR_LIMIT ? "warn" : "plain"} />
-                <span className="num flex flex-wrap justify-between gap-x-3 text-support">
-                  <span>{t(budgetLeft < 0 ? "budgets.over" : "budgets.left", { amount: fmt(Math.abs(budgetLeft)) })}</span>
-                  <span className="text-ink-soft">{t("budgets.ofLimit", { spent: fmt(overview.spentInLimits), limit: fmt(overview.limit) })}</span>
+          <Live fallback={<Bar className="h-28 rounded-cell md:hidden" />}>
+            <Link prefetch href={{ pathname: "/budgets", query: monthQuery }} className="block rounded-cell bg-cell px-4 py-3.5 transition-colors duration-150 hover:bg-cell-hover md:hidden">
+              <span className="flex items-center justify-between gap-3 font-semibold">
+                <span className="flex items-center gap-2.5">
+                  <ChartPie size={22} strokeWidth={1.75} aria-hidden />
+                  {t("budgets.title")}
                 </span>
-              </>
-            ) : (
-              <span className="mt-1.5 block text-support text-ink-soft">{t("budgets.emptyHint")}</span>
-            )}
-          </Link>
+                <ChevronRight size={20} aria-hidden />
+              </span>
+              {overview.limit ? (
+                <>
+                  <ProgressBar className="mt-3 mb-2" percent={budgetPercent} label={t("budgets.progress", { percent: budgetPercent })} tone={budgetLeft < 0 ? "over" : budgetPercent >= NEAR_LIMIT ? "warn" : "plain"} />
+                  <span className="num flex flex-wrap justify-between gap-x-3 text-support">
+                    <span>{t(budgetLeft < 0 ? "budgets.over" : "budgets.left", { amount: fmt(Math.abs(budgetLeft)) })}</span>
+                    <span className="text-ink-soft">{t("budgets.ofLimit", { spent: fmt(overview.spentInLimits), limit: fmt(overview.limit) })}</span>
+                  </span>
+                </>
+              ) : (
+                <span className="mt-1.5 block text-support text-ink-soft">{t("budgets.emptyHint")}</span>
+              )}
+            </Link>
+          </Live>
 
           <section aria-labelledby="recent" className="min-w-0">
             <SectionTitle
               id="recent"
               action={
                 entries.length ? (
-                  <Link href={{ pathname: "/transactions", query: monthQuery }} className={textLink}>
+                  <Link prefetch href={{ pathname: "/transactions", query: monthQuery }} className={textLink}>
                     {t("summary.seeAll")}
                   </Link>
                 ) : null
@@ -148,13 +159,15 @@ export default async function SummaryPage({ searchParams }: PageProps<"/[locale]
             >
               {t("summary.recent")}
             </SectionTitle>
-            {entries.length ? (
-              <Ledger flat entries={entries.slice(0, 5)} accounts={accounts} today={prefs.today} {...money} />
-            ) : (
-              <EmptyState icon={ArrowLeftRight} title={t("tx.empty", { month: monthName })}>
-                <p className="text-support text-ink-soft">{t("tx.emptyHint")}</p>
-              </EmptyState>
-            )}
+            <Live fallback={<RowsSkeleton />}>
+              {entries.length ? (
+                <Ledger flat entries={entries.slice(0, 5)} accounts={accounts} today={prefs.today} {...money} />
+              ) : (
+                <EmptyState icon={ArrowLeftRight} title={t("tx.empty", { month: monthName })}>
+                  <p className="text-support text-ink-soft">{t("tx.emptyHint")}</p>
+                </EmptyState>
+              )}
+            </Live>
           </section>
 
           <section aria-labelledby="debts-summary" className="hidden min-w-0 md:block">
@@ -194,13 +207,15 @@ export default async function SummaryPage({ searchParams }: PageProps<"/[locale]
             >
               {t("budgets.where")}
             </SectionTitle>
-            <ul className="md:grid md:grid-cols-2 md:gap-x-9">
-              {topCategories.map((row) => (
-                <li key={row.category} className="flex border-t border-line first:border-0 md:nth-2:border-0">
-                  <BudgetRow row={row} month={month} isCurrentMonth={isCurrentMonth} {...money} />
-                </li>
-              ))}
-            </ul>
+            <Live fallback={<RowsSkeleton rows={4} />}>
+              <ul className="md:grid md:grid-cols-2 md:gap-x-9">
+                {topCategories.map((row) => (
+                  <li key={row.category} className="flex border-t border-line first:border-0 md:nth-2:border-0">
+                    <BudgetRow row={row} month={month} isCurrentMonth={isCurrentMonth} {...money} />
+                  </li>
+                ))}
+              </ul>
+            </Live>
           </section>
         ) : null}
 

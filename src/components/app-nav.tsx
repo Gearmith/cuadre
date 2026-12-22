@@ -37,6 +37,7 @@ export function SideNav() {
               return (
                 <li key={href}>
                   <Link
+                    prefetch
                     href={href}
                     aria-current={active ? "page" : undefined}
                     className={`flex min-h-11 items-center gap-3 rounded-field px-3 transition-colors duration-150 ${
@@ -73,6 +74,7 @@ export function BottomNav() {
           {TABS.map(({ href, key, icon: Icon }, i) => (
             <li key={href} className="relative min-w-0">
               <Link
+                prefetch
                 href={href}
                 aria-current={i === current ? (pathname === href ? "page" : "true") : undefined}
                 className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[0.6875rem] font-semibold tracking-[-0.025em] max-[359px]:text-[0.625rem] ${i === current ? "text-primary" : ""}`}

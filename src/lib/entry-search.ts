@@ -58,12 +58,16 @@ export function periodRange(period: Period, month: string, today: string): { sta
 
 export type EntryNames = { account: (id: string | null) => string; category: (type: TxType, key: string) => string };
 
+export function matchesType(e: Entry, type: EntryType) {
+  return type === "all" || type === (e.kind === "tx" ? e.type : "transfer");
+}
+
 /** Aplica tipo, categoría, cuenta y texto. Cada palabra debe aparecer en la nota, categoría, cuenta o monto. */
 export function matchEntries(entries: Entry[], f: EntryFilters, names: EntryNames): Entry[] {
   const words = normalizeText(f.q).split(" ").filter(Boolean);
   return entries.filter((e) => {
     const isTx = e.kind === "tx";
-    if (f.type !== "all" && f.type !== (isTx ? e.type : "transfer")) return false;
+    if (!matchesType(e, f.type)) return false;
     if (f.category && !(isTx && e.category === f.category)) return false;
     const accountIds = isTx ? [e.account_id] : [e.from_account_id, e.to_account_id];
     if (f.accountId && !accountIds.includes(f.accountId)) return false;

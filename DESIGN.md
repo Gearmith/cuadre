@@ -94,6 +94,15 @@ Tokens CSS en `src/app/globals.css`. Nunca hex sueltos en componentes.
 
 Celular: barra flotante con Resumen, Movimientos, Cuentas y Deudas, más el botón de agregar. Presupuesto, Proyección y Ajustes se abren desde el Resumen. Computador: menú lateral con todo.
 
+### Respuesta al toque
+
+Ningún toque espera al servidor para mostrar un cambio.
+
+- **Otra pantalla:** cada ruta tiene su `loading.tsx` con el título real. Las secciones principales y los meses vecinos se precargan completos (`prefetch`).
+- **Misma pantalla, otros parámetros (mes, búsqueda):** usar `LiveLink` y envolver en `Live` lo que cambia. Next no muestra `loading.tsx` en ese caso. El mes cambia de inmediato y nunca se ven datos de un mes bajo el nombre de otro.
+- **Datos que ya están en la pantalla (tipo de movimiento, lado de las deudas):** `LiveLink local`; sólo cambia la URL.
+- En las páginas, pedir los datos en un solo `Promise.all` con `getToday()`; `getPrefs()` espera a Supabase.
+
 ## App instalada en iPhone
 
 - **Barra de la hora y la batería:** estilo `default`, con el color que declara `ClockStrip`: verde en Resumen y entrada, fondo en lo demás. Con `black-translucent` iOS 26 difumina la parte de arriba.

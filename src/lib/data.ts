@@ -8,6 +8,9 @@ import { DEFAULT_CURRENCY, isCurrency, type Currency } from "./money";
 import { createClient, getUser } from "./supabase/server";
 import type { Account, Debt, DebtPayment, Entry, Transaction, Transfer } from "./types";
 
+/** Fecha de hoy según la zona horaria guardada. No espera a Supabase: sirve para pedir los datos del mes de una vez. */
+export const getToday = cache(async () => todayIn((await cookies()).get("tz")?.value || DEFAULT_TZ));
+
 export const getPrefs = cache(async (): Promise<{ currency: Currency; timeZone: string; today: string; email: string }> => {
   const [user, cookieStore] = await Promise.all([getUser(), cookies()]);
   const meta = user?.user_metadata ?? {};
