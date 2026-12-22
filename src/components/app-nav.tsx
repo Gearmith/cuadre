@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, HandCoins, LayoutGrid, Settings, TrendingUp, WalletCards } from "lucide-react";
+import { ArrowLeftRight, ChartPie, HandCoins, LayoutGrid, Settings, TrendingUp, WalletCards } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { BrandMark } from "./brand";
@@ -13,8 +13,8 @@ const ITEMS = [
   { href: "/settings", key: "settings", icon: Settings },
 ] as const;
 
-/** En escritorio hay espacio para más destinos; en celular Proyección se abre desde el Resumen. */
-const SIDE_ITEMS = [...ITEMS.slice(0, 4), { href: "/planner", key: "planner", icon: TrendingUp }, ITEMS[4]] as const;
+/** En escritorio hay espacio para más destinos; en celular Presupuesto y Proyección se abren desde el Resumen. */
+const SIDE_ITEMS = [...ITEMS.slice(0, 3), { href: "/budgets", key: "budgets", icon: ChartPie }, ITEMS[3], { href: "/planner", key: "planner", icon: TrendingUp }, ITEMS[4]] as const;
 
 function useIsActive() {
   const pathname = usePathname();

@@ -5,6 +5,7 @@ import { AccountNote } from "@/components/account-note";
 import { AccountsView } from "@/components/accounts-view";
 import { AccountSheetButton, StarterAccounts } from "@/components/account-sheet";
 import { Banknote, NoteLabel } from "@/components/banknote";
+import { BudgetRow } from "@/components/budget-row";
 import { DailyBars } from "@/components/daily-bars";
 import { Ledger } from "@/components/ledger";
 import { Money } from "@/components/money";
@@ -13,9 +14,10 @@ import { EmptyState } from "@/components/states";
 import { AddButtons } from "@/components/tx-sheet";
 import { Link } from "@/i18n/navigation";
 import { groupAccounts } from "@/lib/accounts";
+import { budgetOverview } from "@/lib/budgets";
 import { formatDay, isMonthKey, monthOf } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { getAccounts, getDebts, getMonthEntries, getPrefs, getTotals } from "@/lib/data";
+import { getAccounts, getBudgets, getDebts, getMonthEntries, getPrefs, getTotals } from "@/lib/data";
 import type { Transaction } from "@/lib/types";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -29,7 +31,7 @@ export default async function SummaryPage({ searchParams }: PageProps<"/[locale]
   const month = isMonthKey(m) && m <= currentMonth ? m : currentMonth;
   const isCurrentMonth = month === currentMonth;
 
-  const [totals, entries, debts, accounts] = await Promise.all([getTotals(), getMonthEntries(month), getDebts(), getAccounts()]);
+  const [totals, entries, debts, accounts, budgets] = await Promise.all([getTotals(), getMonthEntries(month), getDebts(), getAccounts(), getBudgets()]);
 
   const txs: Transaction[] = [];
   let monthIn = 0;
@@ -50,6 +52,7 @@ export default async function SummaryPage({ searchParams }: PageProps<"/[locale]
     else owedToMe += d.remaining;
   }
 
+  const topCategories = budgetOverview(txs, budgets).rows.slice(0, 4);
   const groups = groupAccounts(accounts.filter((a) => !a.archived));
   const money = { locale, currency: prefs.currency };
   const fmt = (v: number, signed = false) => formatMoney(v, locale, prefs.currency, signed);
@@ -126,6 +129,26 @@ export default async function SummaryPage({ searchParams }: PageProps<"/[locale]
           </div>
         )}
       </section>
+
+      {topCategories.length ? (
+        <section aria-labelledby="where">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 id="where" className="font-display text-xl font-bold">
+              {t("budgets.where")}
+            </h2>
+            <Link href={{ pathname: "/budgets", query: isCurrentMonth ? {} : { m: month } }} className="shrink-0 rounded-field px-2 py-2 font-semibold text-gold hover:underline">
+              {t("budgets.see")}
+            </Link>
+          </div>
+          <ul className="divide-y divide-line overflow-hidden rounded-panel border border-line bg-surface">
+            {topCategories.map((row) => (
+              <li key={row.category} className="flex">
+                <BudgetRow row={row} month={month} isCurrentMonth={isCurrentMonth} {...money} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <Link
         href="/planner"
