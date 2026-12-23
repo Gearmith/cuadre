@@ -3,6 +3,7 @@
 import { ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, LoaderCircle, Pencil, Plus, Repeat2, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createContext, use, useActionState, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Link, usePathname } from "@/i18n/navigation";
 import { deleteTransaction, deleteTransfer, saveTransaction, saveTransfer } from "@/lib/actions/transactions";
 import { CATEGORIES } from "@/lib/categories";
@@ -18,7 +19,7 @@ import { DateStep } from "./date-step";
 import { BigAmount, Keypad } from "./keypad";
 import { useMoney, usePrefs, type AccountLite } from "./prefs";
 import { RadioSegments } from "./segmented";
-import { Sheet } from "./sheet";
+import { focusMain, Sheet } from "./sheet";
 import { useTrm } from "./use-trm";
 import { buttonStyles, inputClass, roundButton } from "./styles";
 import { useToast } from "./toast";
@@ -182,6 +183,7 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
   }, [state, toast, t, onDone]);
 
   const formRef = useRef<HTMLFormElement>(null);
+  const noteRef = useRef<HTMLInputElement>(null);
   const categoriesRef = useRef<HTMLDivElement>(null);
   // En pantallas bajas el dato con error puede quedar fuera de la vista.
   useEffect(() => {
@@ -189,11 +191,14 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
   }, [state]);
   const wasStep = useRef<Step>("form");
   useEffect(() => {
-    if (step === "form" && wasStep.current !== "form") formRef.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    if (step === "form" && wasStep.current !== "form" && !focusMain(formRef.current)) formRef.current?.focus({ preventScroll: true });
     wasStep.current = step;
   }, [step]);
   useEffect(() => {
-    categoriesRef.current?.querySelector("input:checked")?.parentElement?.scrollIntoView({ inline: "center", block: "nearest" });
+    // Sólo de lado: `scrollIntoView` también puede mover la hoja y la página.
+    const row = categoriesRef.current;
+    const chosen = row?.querySelector("input:checked")?.parentElement;
+    if (row && chosen) row.scrollLeft = chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2;
   }, [category, step, mode]);
 
   if (!active.length) {
@@ -229,6 +234,11 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
   const rateValue = parseAmount(rate, locale);
   const showRepeats = mode !== "transfer" && !isUsd && !editing && !preset && repeats.length > 0;
   const back = () => setStep("form");
+  // El iPhone sólo abre el teclado si el campo se enfoca dentro del mismo toque.
+  const openNote = () => {
+    flushSync(() => setStep("note"));
+    noteRef.current?.focus({ preventScroll: true });
+  };
 
   const changeMode = (next: Mode) => {
     setMode(next);
@@ -261,7 +271,8 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
         if (mode !== "transfer") rememberAccount(accountId);
         formAction(form);
       }}
-      className="flex h-full flex-col p-3.5"
+      tabIndex={-1}
+      className="flex h-full flex-col p-3.5 outline-none!"
       noValidate
     >
       <input type="hidden" name="locale" value={locale} />
@@ -301,7 +312,7 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
             )}
           </div>
 
-          <div className="-mx-3.5 flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-3.5 py-3">
+          <div className="-mx-3.5 flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-3.5 py-3 [@media(max-height:700px)]:gap-2 [@media(max-height:700px)]:py-1.5">
             <div className="my-auto shrink-0">
               {tx ? <h2 className="text-center font-semibold">{title}</h2> : null}
               {canUseUsd ? (
@@ -425,7 +436,7 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
                   <CalendarDays size={20} strokeWidth={1.75} aria-hidden />
                   {dateLabel}
                 </button>
-                <button type="button" onClick={() => setStep("note")} className={`flex min-h-[46px] min-w-0 flex-1 cursor-pointer items-center gap-2 text-left ${note ? "" : "text-ink-soft"}`}>
+                <button type="button" onClick={openNote} className={`flex min-h-[46px] min-w-0 flex-1 cursor-pointer items-center gap-2 text-left ${note ? "" : "text-ink-soft"}`}>
                   <Pencil size={20} strokeWidth={1.75} className="shrink-0" aria-hidden />
                   <span className="truncate">{note || t("tx.addNote")}</span>
                 </button>
@@ -436,11 +447,11 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
             {mode === "transfer" ? null : (
               <fieldset className="shrink-0" aria-describedby={err("category") ? "cat-err" : undefined}>
                 <legend className="sr-only">{t("tx.category")}</legend>
-                <div ref={categoriesRef} className="scroll-x -mx-3.5 flex gap-1 px-3.5 py-[3px]">
+                <div ref={categoriesRef} className="scroll-x relative -mx-3.5 flex gap-1 px-3.5 py-[3px]">
                   {categories.map(({ key, icon: Icon }) => (
                     <label
                       key={key}
-                      className={`relative flex min-w-[76px] shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-[18px] px-2 pt-2 pb-1.5 text-[0.8125rem] font-medium whitespace-nowrap has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-primary ${
+                      className={`relative flex min-w-[76px] shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-[18px] px-2 pt-2 pb-1.5 text-[0.8125rem] font-medium whitespace-nowrap [@media(max-height:700px)]:min-h-11 [@media(max-height:700px)]:flex-row [@media(max-height:700px)]:px-3 [@media(max-height:700px)]:py-1 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-primary ${
                         category === key ? "bg-ink text-bg" : "hover:bg-cell"
                       }`}
                     >
@@ -542,7 +553,7 @@ function EntryForm({ state: initial, title, onDone, onModeChange }: { state: Non
               maxLength={200}
               list={mode === "transfer" ? undefined : notesId}
               autoComplete="off"
-              autoFocus
+              ref={noteRef}
               enterKeyHint="done"
               value={note}
               onChange={(e) => changeNote(e.target.value)}

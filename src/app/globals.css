@@ -290,6 +290,7 @@ dialog.sheet, dialog.confirm {
   padding: 0;
   overscroll-behavior: contain;
   overflow: hidden;
+  overflow: clip; /* `hidden` se puede desplazar al enfocar un campo; `clip`, no */
   --cell: rgb(0 0 0 / 0.07);
   --ink-soft: #4f4f54;
 }

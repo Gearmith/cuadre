@@ -22,7 +22,7 @@ export function Keypad({ value, onChange, usd = false }: AmountProps & { usd?: b
           type="button"
           aria-label={key === "del" ? t("backspace") : key === dec ? t("decimal") : undefined}
           onClick={() => onChange(pressKey(value, key, locale))}
-          className="flex h-[50px] cursor-pointer items-center justify-center rounded-[26px] text-[1.625rem] hover:bg-cell active:bg-cell-hover [@media(max-height:700px)]:h-11"
+          className={`flex h-[50px] cursor-pointer items-center justify-center rounded-[26px] text-[1.625rem] hover:bg-cell active:bg-cell-hover ${usd ? "[@media(max-height:700px)]:h-10" : "[@media(max-height:700px)]:h-11"}`}
         >
           {key === "del" ? <Delete size={26} strokeWidth={1.75} aria-hidden /> : key}
         </button>
@@ -31,7 +31,7 @@ export function Keypad({ value, onChange, usd = false }: AmountProps & { usd?: b
   );
 }
 
-/** Monto grande. Es un campo real (se puede escribir y pegar), pero no abre el teclado del celular. */
+/** Monto grande. Con teclado físico es un campo real (se puede escribir y pegar). En el celular sólo muestra lo que marca `Keypad`: no recibe toques. */
 export function BigAmount({ value, onChange, error, label, usd = false }: AmountProps & { error?: string; label: string; usd?: boolean }) {
   const { locale, currency } = usePrefs();
   const symbol = usd ? "US$" : currencySymbol(locale, currency);
@@ -50,7 +50,7 @@ export function BigAmount({ value, onChange, error, label, usd = false }: Amount
         value={value ? symbol + value : ""}
         placeholder={`${symbol}0`}
         onChange={(e) => onChange(typedAmount(e.target.value, locale))}
-        className={`figure w-full rounded-field bg-transparent text-center font-semibold! caret-primary outline-none! placeholder:text-ink-soft ${size} ${
+        className={`figure w-full rounded-field bg-transparent text-center font-semibold! caret-primary pointer-coarse:pointer-events-none outline-none! placeholder:text-ink-soft ${size} ${usd ? "[@media(max-height:700px)]:text-title" : ""} ${
           error ? "text-danger placeholder:text-danger" : ""
         }`}
       />
