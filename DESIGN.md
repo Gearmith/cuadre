@@ -103,6 +103,13 @@ Tokens CSS en `src/app/globals.css`. Nunca hex sueltos en componentes.
 
 Celular: barra flotante con Resumen, Movimientos, Cuentas y Deudas, más el botón de agregar. Presupuesto, Proyección y Ajustes se abren desde el Resumen. Computador: menú lateral con todo.
 
+### Teclado y foco en el celular
+
+- El monto usa el teclado propio (`Keypad`). En pantallas táctiles su campo no recibe foco ni toques: el iPhone movería la pantalla para mostrarlo.
+- Un campo que sí abre el teclado del celular se enfoca dentro del mismo toque (`flushSync` y `focus()`), no en un efecto.
+- Dentro de una hoja, las filas laterales se mueven con `scrollLeft`, no con `scrollIntoView`.
+- La categoría y la nota se ven sin desplazar, también en pantallas de menos de 700 px de alto.
+
 ### Respuesta al toque
 
 Ningún toque espera al servidor para mostrar un cambio.

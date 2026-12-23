@@ -8,6 +8,17 @@ import { roundButton } from "./styles";
 
 type DialogProps = { onClose: () => void; className: string; labelledBy?: string; label?: string; alert?: boolean; tall?: boolean; children: ReactNode };
 
+/**
+ * Enfoca el campo principal. En pantallas táctiles, un campo sin teclado del celular (`inputMode="none"`) no se enfoca:
+ * no ahorra ningún toque, y el iPhone mueve la pantalla para mostrarlo y los toques caen en otro lugar.
+ */
+export function focusMain(root: HTMLElement | null) {
+  const field = root?.querySelector<HTMLElement>("[data-autofocus]");
+  if (!field || (field.inputMode === "none" && window.matchMedia("(pointer: coarse)").matches)) return false;
+  field.focus();
+  return true;
+}
+
 /** Diálogo modal nativo. Se monta en <body> para no heredar los colores de una cabecera verde. */
 function Modal({ onClose, className, labelledBy, label, alert, tall, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -16,7 +27,7 @@ function Modal({ onClose, className, labelledBy, label, alert, tall, children }:
     if (!dialog) return;
     dialog.showModal();
     // showModal enfoca el botón de cerrar; el campo principal ahorra un toque.
-    dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    focusMain(dialog);
     // Cerrar antes de desmontar devuelve el foco a quien lo abrió.
     return () => dialog.close();
   }, []);
