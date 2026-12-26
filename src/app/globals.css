@@ -65,6 +65,11 @@
 .card-gold   { --card: linear-gradient(150deg, #8f6816, #54400f); }
 .card-slate  { --card: linear-gradient(150deg, #5a6b82, #2b3441); }
 
+/* Movimiento: ver DESIGN.md. Valores de transitions.dev */
+@theme static {
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-cell: var(--cell);
@@ -325,10 +330,47 @@ dialog.sheet::backdrop, dialog.confirm::backdrop {
 }
 @media (prefers-reduced-motion: no-preference) {
   dialog.sheet[open] {
-    animation: sheet-in 380ms cubic-bezier(0.2, 0.9, 0.25, 1);
+    animation: sheet-in 380ms var(--ease-smooth-out);
+  }
+  dialog.sheet[open]::backdrop, dialog.confirm[open]::backdrop {
+    animation: fade-in 250ms ease-out;
   }
   dialog.confirm[open] {
-    animation: confirm-in 180ms cubic-bezier(0.2, 0.9, 0.25, 1);
+    animation: confirm-in 250ms var(--ease-smooth-out);
+  }
+  /* Salir es más rápido que entrar. `forwards`: que no reaparezca antes de desmontarse. */
+  dialog.sheet[data-closing] {
+    animation: sheet-out 250ms var(--ease-smooth-out) forwards;
+  }
+  dialog.confirm[data-closing] {
+    animation: confirm-out 150ms var(--ease-smooth-out) forwards;
+  }
+  dialog.sheet[data-closing]::backdrop {
+    animation: fade-out 250ms ease-out forwards;
+  }
+  dialog.confirm[data-closing]::backdrop {
+    animation: fade-out 150ms ease-out forwards;
+  }
+  /* En pantallas anchas la hoja está centrada: se desvanece en su sitio. */
+  @media (min-width: 640px) {
+    dialog.sheet[data-closing] {
+      animation: confirm-out 150ms var(--ease-smooth-out) forwards;
+    }
+    dialog.sheet[data-closing]::backdrop {
+      animation-duration: 150ms;
+    }
+  }
+  @keyframes sheet-out {
+    to { transform: translateY(calc(100% + 8px)); }
+  }
+  @keyframes confirm-out {
+    to { transform: scale(0.96); opacity: 0; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+  }
+  @keyframes fade-out {
+    to { opacity: 0; }
   }
   @keyframes sheet-in {
     from { transform: translateY(100%); }
@@ -338,6 +380,20 @@ dialog.sheet::backdrop, dialog.confirm::backdrop {
     from { transform: scale(0.96); opacity: 0; }
     to { transform: none; opacity: 1; }
   }
+}
+
+/* Aviso breve: sube al llegar y se va más rápido. Al terminar la salida se desmonta. */
+.toast {
+  animation: toast-in 350ms var(--ease-smooth-out);
+}
+.toast[data-closing] {
+  animation: toast-out 250ms var(--ease-smooth-out) forwards;
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); filter: blur(2px); }
+}
+@keyframes toast-out {
+  to { opacity: 0; transform: translateY(16px) scale(0.97); filter: blur(2px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

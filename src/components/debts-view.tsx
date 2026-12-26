@@ -21,7 +21,7 @@ export function DebtsView({ totals, lists, notice }: { totals: Record<DebtDirect
             <DebtSheetButton defaultDirection={direction} />
           </PageTitle>
           <nav aria-label={t("view")} className="mt-3 md:max-w-sm">
-            <Segments columns={2}>
+            <Segments columns={2} active={direction === "i_owe" ? 0 : 1}>
               {(["i_owe", "owed_to_me"] as const).map((key) => (
                 <LiveLink
                   key={key}

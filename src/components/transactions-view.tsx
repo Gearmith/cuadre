@@ -104,7 +104,7 @@ export function TransactionsView({ entries: all, accounts }: { entries: Entry[];
     >
       <div className="flex flex-col gap-3">
         <nav aria-label={t("tx.filter")} className="md:max-w-[34rem]">
-          <Segments columns={4}>
+          <Segments columns={4} active={ENTRY_TYPES.indexOf(filter)}>
             {ENTRY_TYPES.map((f) => (
               <LiveLink key={f} prefetch={false} href={{ pathname: "/transactions", query: query(f) }} local={canSwitchType} aria-current={filter === f ? "page" : undefined} className={segmentClass(filter === f)}>
                 {filterLabels[f]}

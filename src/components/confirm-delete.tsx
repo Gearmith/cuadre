@@ -53,23 +53,21 @@ export function ConfirmDelete({
         {icon}
         {label}
       </button>
-      {asking ? (
-        <ConfirmDialog title={title ?? String(label)} onClose={() => setAsking(false)}>
-          <form action={formAction} className="flex flex-col gap-2">
-            {Object.entries(fields).map(([name, value]) => (
-              <input key={name} type="hidden" name={name} value={value} />
-            ))}
-            <p className="mb-3 text-ink-soft">{question}</p>
-            {state.error ? <FormAlert tone="error">{t(state.error)}</FormAlert> : null}
-            <SubmitButton variant={confirmLabel ? "primary" : "danger"} pendingLabel="…" className="min-h-[52px]">
-              {confirmLabel ?? t("tx.confirm")}
-            </SubmitButton>
-            <button type="button" className={`${buttonStyles.secondary} min-h-[52px]`} onClick={() => setAsking(false)}>
-              {t("tx.cancel")}
-            </button>
-          </form>
-        </ConfirmDialog>
-      ) : null}
+      <ConfirmDialog open={asking} title={title ?? String(label)} onClose={() => setAsking(false)}>
+        <form action={formAction} className="flex flex-col gap-2">
+          {Object.entries(fields).map(([name, value]) => (
+            <input key={name} type="hidden" name={name} value={value} />
+          ))}
+          <p className="mb-3 text-ink-soft">{question}</p>
+          {state.error ? <FormAlert tone="error">{t(state.error)}</FormAlert> : null}
+          <SubmitButton variant={confirmLabel ? "primary" : "danger"} pendingLabel="…" className="min-h-[52px]">
+            {confirmLabel ?? t("tx.confirm")}
+          </SubmitButton>
+          <button type="button" className={`${buttonStyles.secondary} min-h-[52px]`} onClick={() => setAsking(false)}>
+            {t("tx.cancel")}
+          </button>
+        </form>
+      </ConfirmDialog>
     </>
   );
 }
