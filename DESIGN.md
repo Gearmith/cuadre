@@ -44,7 +44,9 @@ Tokens CSS en `src/app/globals.css`. Nunca hex sueltos en componentes.
 - Margen lateral 20px en celular. En computador la cabecera va sobre verde y el contenido en un panel de radio 28px, máximo 1320px.
 - Radios: `rounded-field` 14 · `rounded-card` 20 · `rounded-cell` 22 · `rounded-sheet` 36 · botones redondos completos.
 - Todo lo que se toca mide al menos 44px.
-- Hover y foco 150ms; hojas 380ms; tarjetas que se reordenan 450ms. Se respeta `prefers-reduced-motion`.
+- Curva común `ease-smooth-out`. Salir es más rápido que entrar: hojas 380/250ms (150ms al salir en pantallas anchas), confirmación 250/150ms, avisos 350/250ms.
+- Los selectores deslizan su fondo en 250ms. Los botones se hunden al tocarlos (0.97; los redondos, 0.95).
+- Hover y foco 150ms; tarjetas que se reordenan 450ms. Se respeta `prefers-reduced-motion`.
 
 ## Modelo: cuentas
 

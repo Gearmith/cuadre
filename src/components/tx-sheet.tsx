@@ -625,7 +625,7 @@ export function AddFab() {
       type="button"
       onClick={() => openNew("expense", accountId)}
       aria-label={t("add")}
-      className="flex size-[62px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-on-primary shadow-[0_8px_22px_rgb(0_0_0/.22)] transition duration-150 hover:bg-primary-hover active:brightness-90"
+      className="flex size-[62px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-on-primary shadow-[0_8px_22px_rgb(0_0_0/.22)] transition duration-150 ease-smooth-out motion-safe:not-disabled:active:scale-[0.95] active:duration-80 hover:bg-primary-hover active:brightness-90"
     >
       <Plus size={28} strokeWidth={2.2} aria-hidden />
     </button>
